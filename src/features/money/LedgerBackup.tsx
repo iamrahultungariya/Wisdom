@@ -1,7 +1,7 @@
-import { useRef, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { DownloadIcon } from '../../components/icons/Icons'
+import { ChevronDownIcon, DownloadIcon } from '../../components/icons/Icons'
 import { Button } from '../../components/ui/Button'
 import { moneyEntrySchema } from '../../lib/schemas'
 import type { MoneyTransaction } from '../../types/domain'
@@ -43,8 +43,34 @@ function getDateStamp(): string {
 
 export function LedgerBackup({ items, onImport }: LedgerBackupProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  useEffect(() => {
+    if (!menuOpen) return
+
+    function handlePointerDown(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false)
+      }
+    }
+
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setMenuOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [menuOpen])
 
   function handleExportJson() {
+    setMenuOpen(false)
     if (items.length === 0) {
       toast('Nothing to export yet.')
       return
@@ -67,6 +93,7 @@ export function LedgerBackup({ items, onImport }: LedgerBackupProps) {
   }
 
   function handleExportCsv() {
+    setMenuOpen(false)
     if (items.length === 0) {
       toast('Nothing to export yet.')
       return
@@ -123,7 +150,9 @@ export function LedgerBackup({ items, onImport }: LedgerBackupProps) {
           : null
 
       if (!list) {
-        toast.error('Invalid JSON structure. Expected an array or { transactions: [...] }.')
+        toast.error(
+          'Invalid JSON structure. Expected an array or { transactions: [...] }.',
+        )
         return
       }
 
@@ -166,24 +195,54 @@ export function LedgerBackup({ items, onImport }: LedgerBackupProps) {
         className="hidden"
         aria-label="Import ledger JSON"
       />
-      <Button
-        variant="secondary"
-        size="sm"
-        onClick={handleExportCsv}
-        disabled={items.length === 0}
-      >
-        <DownloadIcon size={14} />
-        <span>CSV</span>
-      </Button>
-      <Button
-        variant="secondary"
-        size="sm"
-        onClick={handleExportJson}
-        disabled={items.length === 0}
-      >
-        <DownloadIcon size={14} />
-        <span>JSON</span>
-      </Button>
+
+      <div ref={menuRef} className="relative">
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={items.length === 0}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((prev) => !prev)}
+        >
+          <DownloadIcon size={14} />
+          <span>Download</span>
+          <ChevronDownIcon
+            size={13}
+            className={`text-[#575754] transition-transform duration-100 ${
+              menuOpen ? 'rotate-180' : ''
+            }`}
+          />
+        </Button>
+
+        {menuOpen && (
+          <div
+            role="menu"
+            aria-label="Download ledger format"
+            className="absolute right-0 z-50 mt-1.5 w-44 rounded-[8px] border border-[#DADDD8] bg-[#FAFAFF] p-1 shadow-[0_8px_24px_rgba(28,28,28,0.1)] surface-specular"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={handleExportCsv}
+              className="w-full flex items-center justify-between px-2.5 py-1.5 text-xs font-medium text-[#1C1C1C] rounded-[6px] hover:bg-[#EEF0F2] transition-colors duration-100 cursor-pointer"
+            >
+              <span>Export CSV</span>
+              <span className="text-[11px] text-[#575754]">.csv</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={handleExportJson}
+              className="w-full flex items-center justify-between px-2.5 py-1.5 text-xs font-medium text-[#1C1C1C] rounded-[6px] hover:bg-[#EEF0F2] transition-colors duration-100 cursor-pointer"
+            >
+              <span>Export JSON</span>
+              <span className="text-[11px] text-[#575754]">.json</span>
+            </button>
+          </div>
+        )}
+      </div>
+
       <Button
         variant="ghost"
         size="sm"

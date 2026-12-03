@@ -26,6 +26,8 @@ interface DatePickerProps {
 }
 
 const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
+const POPOVER_HEIGHT = 310
+const POPOVER_WIDTH = 264
 
 function getTodayIso(): string {
   const now = new Date()
@@ -56,6 +58,8 @@ export function DatePicker({
   className = '',
 }: DatePickerProps) {
   const [open, setOpen] = useState(false)
+  const [openUpward, setOpenUpward] = useState(false)
+  const [alignRight, setAlignRight] = useState(align === 'right')
   const [monthCursor, setMonthCursor] = useState<Date>(() => {
     try {
       return value ? startOfMonth(parseISO(value)) : startOfMonth(new Date())
@@ -111,6 +115,19 @@ export function DatePicker({
       } catch {
         setMonthCursor(startOfMonth(new Date()))
       }
+
+      if (containerRef.current) {
+        const rect = containerRef.current.getBoundingClientRect()
+        const spaceBelow = window.innerHeight - rect.bottom
+        const spaceAbove = rect.top
+        setOpenUpward(spaceBelow < POPOVER_HEIGHT && spaceAbove > spaceBelow)
+
+        if (align === 'left') {
+          setAlignRight(rect.left + POPOVER_WIDTH > window.innerWidth - 12)
+        } else {
+          setAlignRight(rect.right - POPOVER_WIDTH >= 12)
+        }
+      }
     }
     setOpen((prev) => !prev)
   }
@@ -140,8 +157,9 @@ export function DatePicker({
           role="dialog"
           aria-label="Date selector"
           className={[
-            'absolute z-50 mt-1.5 w-[264px] rounded-[10px] border border-[#DADDD8] bg-[#FAFAFF] p-3 shadow-[0_10px_28px_rgba(28,28,28,0.12)] surface-specular',
-            align === 'right' ? 'right-0' : 'left-0',
+            'absolute z-50 w-[264px] rounded-[10px] border border-[#DADDD8] bg-[#FAFAFF] p-3 shadow-[0_10px_28px_rgba(28,28,28,0.12)] surface-specular',
+            openUpward ? 'bottom-full mb-1.5' : 'top-full mt-1.5',
+            alignRight ? 'right-0' : 'left-0',
           ].join(' ')}
         >
           <div className="flex items-center justify-between gap-2 mb-2.5">

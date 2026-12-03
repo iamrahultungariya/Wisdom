@@ -172,36 +172,25 @@ export function PostsView() {
       </div>
 
       {/* Pipeline Stage Filter */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          role="tablist"
-          aria-label="Filter posts by stage"
-          className="inline-flex flex-wrap items-center gap-1 p-1 rounded-[8px] bg-[#EEF0F2] border border-[#DADDD8]"
-        >
-          {STAGE_TABS.map((tab) => {
-            const active = stageFilter === tab.id
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setStageFilter(tab.id)}
-                className={[
-                  'px-3 py-1.5 text-xs font-medium rounded-[6px] transition-colors duration-100 cursor-pointer inline-flex items-center gap-1.5 border',
-                  active
-                    ? 'bg-[#FAFAFF] text-[#1C1C1C] border-[#DADDD8] surface-specular'
-                    : 'text-[#575754] border-transparent hover:text-[#1C1C1C]',
-                ].join(' ')}
-              >
-                <span>{tab.label}</span>
-                <span className="text-[11px] text-[#575754] tabular-nums">
-                  {counts[tab.id]}
-                </span>
-              </button>
-            )
-          })}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-medium text-[#575754]">Stage</span>
+          <Select
+            value={stageFilter}
+            onChange={setStageFilter}
+            options={STAGE_TABS.map((tab) => ({
+              value: tab.id,
+              label: `${tab.label} (${counts[tab.id]})`,
+            }))}
+            ariaLabel="Filter posts by stage"
+            size="sm"
+            className="w-[152px]"
+          />
         </div>
+
+        <span className="text-xs text-[#575754] tabular-nums">
+          {filtered.length} {filtered.length === 1 ? 'post' : 'posts'}
+        </span>
       </div>
 
       {/* 4-State Pipeline List */}
