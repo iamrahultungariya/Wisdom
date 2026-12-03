@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "project": "Wisdom Personal OS",
+  "updatedAt": "2026-12-03T14:59:40+05:30",
+  "stack": {
+    "framework": "React 19.3.1 + Vite 8.4.1 + TypeScript 7.0.2 (strict)",
+    "styling": "Tailwind CSS v4.3.5 (@theme, oklch)",
+    "animation": "framer-motion 14.14.0",
+    "state": "Zustand 5.1.0 + TanStack Query 5.108.4 + Dexie 4.4.7",
+    "cloudSync": "@supabase/supabase-js 2.120.0 (optional, env-configured)",
+    "validation": "Zod 4.6.7",
+    "primitives": "@radix-ui/react-dialog 1.3.1, sonner 2.0.8, date-fns 4.4.0",
+    "icons": "Custom 24x24 1.5px stroke SVG registry (src/components/icons/Icons.tsx)"
+  },
+  "accountsModel": {
+    "bank": "Unified Bank / UPI linked account",
+    "cash": "Separate physical Cash in Hand"
+  },
+  "keyShortcuts": {
+    "ctrl+e": "Open Context-Aware Quick Entry Modal (Money / Schedule / Plan / Post)"
+  },
+  "completedFeatures": [
+    "Domain TypeScript contracts (MoneyTransaction, ScheduleBlock, CalendarPlan, PostItem)",
+    "Integer paise money math & INR formatting (src/lib/money.ts)",
+    "Zod v4 runtime validation schemas (src/lib/schemas.ts)",
+    "Dexie IndexedDB local-first database (src/db/dexie.ts)",
+    "Zustand UI store with persist & selectors (src/store/useAppStore.ts)",
+    "Supabase sync-ready client, bidirectional sync adapter & RLS SQL schema (.env.example, src/lib/supabase.ts, src/db/sync.ts, supabase/schema.sql)",
+    "Tailwind v4 @theme design system with LOCKED Coolors light palette (#FAFAFF, #EEF0F2, #ECEBE4, #DADDD8, #1C1C1C), Geist-only non-slashed-zero typography, and LazyMotion domAnimation optimization (src/index.css, src/App.tsx)",
+    "Custom 24x24 1.5px SVG icon registry (src/components/icons/Icons.tsx)",
+    "Accessible Button, Badge, and Framer Motion + Radix Dialog primitives",
+    "Design System & Component Preview Page with live Ctrl+E Quick Entry preview (src/features/preview/DesignPreviewPage.tsx)"
+  ],
+  "activePlanId": "wisdom-v1",
+  "plans": [
+    {
+      "id": "wisdom-v1",
+      "title": "Wisdom Personal OS v1",
+      "status": "in_progress",
+      "currentSlice": "slice-3",
+      "awaitingUserApproval": "Design System Preview review before building Slices 3-6",
+      "slices": [
+        {
+          "id": "slice-1",
+          "name": "Data Contracts, Integer Money Math, Dexie DB, Zustand Store & Supabase Sync",
+          "status": "done",
+          "tasks": [
+            { "id": "s1-t1", "title": "Define domain TypeScript types (Bank/UPI + Cash)", "status": "done" },
+            { "id": "s1-t2", "title": "Implement integer paise money utilities", "status": "done" },
+            { "id": "s1-t3", "title": "Create Zod validation schemas", "status": "done" },
+            { "id": "s1-t4", "title": "Configure Dexie IndexedDB tables", "status": "done" },
+            { "id": "s1-t5", "title": "Create Zustand UI & context-entry store", "status": "done" },
+            { "id": "s1-t6", "title": "Add Supabase client, sync adapter & RLS schema.sql", "status": "done" }
+          ]
+        },
+        {
+          "id": "slice-2",
+          "name": "Design System (Tailwind v4 @theme), Custom SVG Icons, Primitives & Preview Page",
+          "status": "done",
+          "tasks": [
+            { "id": "s2-t1", "title": "Configure Tailwind v4 @theme tokens & 8pt/luminance rules", "status": "done" },
+            { "id": "s2-t2", "title": "Build custom 24x24 1.5px SVG icon registry", "status": "done" },
+            { "id": "s2-t3", "title": "Build accessible Dialog, Button, Badge primitives", "status": "done" },
+            { "id": "s2-t4", "title": "Build interactive Design System Preview Page", "status": "done" }
+          ]
+        },
+        {
+          "id": "slice-3",
+          "name": "App Shell + Ctrl+E Context-Aware Quick Entry Modal + Sonner Undo",
+          "status": "pending",
+          "tasks": [
+            { "id": "s3-t1", "title": "Build minimal 1px-bordered AppShell & navigation", "status": "pending" },
+            { "id": "s3-t2", "title": "Implement global Ctrl+E listener & QuickEntryModal", "status": "pending" },
+            { "id": "s3-t3", "title": "Integrate Dexie mutations & Sonner Undo toasts", "status": "pending" }
+          ]
+        },
+        {
+          "id": "slice-4",
+          "name": "Money Ledger Module (Manual +/- Cashbook & Running Balance)",
+          "status": "pending",
+          "tasks": [
+            { "id": "s4-t1", "title": "Build running balance (Bank/UPI + Cash) & credit/debit ledger view", "status": "pending" },
+            { "id": "s4-t2", "title": "Add virtualized list & JSON/CSV export-import", "status": "pending" }
+          ]
+        },
+        {
+          "id": "slice-5",
+          "name": "Daily Schedule + Calendar View (Future Plans & Cross-linking)",
+          "status": "pending",
+          "tasks": [
+            { "id": "s5-t1", "title": "Build Daily Schedule time-block view", "status": "pending" },
+            { "id": "s5-t2", "title": "Build 7-column CSS Grid Calendar with cross-linked Posts & expected payments", "status": "pending" }
+          ]
+        },
+        {
+          "id": "slice-6",
+          "name": "Posts Pipeline (Idea -> Draft -> Scheduled -> Published)",
+          "status": "pending",
+          "tasks": [
+            { "id": "s6-t1", "title": "Build Posts pipeline view & calendar date linking", "status": "pending" }
+          ]
+        },
+        {
+          "id": "slice-7",
+          "name": "Final Verification Gate",
+          "status": "pending",
+          "tasks": [
+            { "id": "s7-t1", "title": "Run typecheck, build, 4-state & responsive audit", "status": "pending" }
+          ]
+        }
+      ]
+    }
+  ]
+}
