@@ -1,15 +1,24 @@
+import type { User } from '@supabase/supabase-js'
 import type { ReactNode } from 'react'
+import { toast } from 'sonner'
+import { syncWithSupabase, type SyncStatus } from '../../db/sync'
 import { useAppStore } from '../../store/useAppStore'
 import type { AppModule } from '../../types/domain'
 import {
   CalendarIcon,
+  LogOutIcon,
   MoneyIcon,
   PostsIcon,
+  RefreshIcon,
   ScheduleIcon,
 } from '../icons/Icons'
 
 interface AppShellProps {
   children: ReactNode
+  syncStatus: SyncStatus
+  user: User | null
+  onSignOut: () => Promise<void>
+  onOpenSignIn: () => void
 }
 
 const NAV_ITEMS: Array<{
@@ -23,7 +32,109 @@ const NAV_ITEMS: Array<{
   { id: 'money', label: 'Money', Icon: MoneyIcon },
 ]
 
-export function AppShell({ children }: AppShellProps) {
+function SyncPill({
+  syncStatus,
+  user,
+  onSignOut,
+  onOpenSignIn,
+}: {
+  syncStatus: SyncStatus
+  user: User | null
+  onSignOut: () => Promise<void>
+  onOpenSignIn: () => void
+}) {
+  async function handleManualSync() {
+    const res = await syncWithSupabase()
+    if (res.state === 'synced') {
+      toast.success('Synced across devices')
+    } else if (res.state === 'error') {
+      toast.error(res.message)
+    }
+  }
+
+  if (syncStatus.state === 'local_only') {
+    return (
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#575754] bg-[#EEF0F2] border border-[#DADDD8] rounded-[6px] shrink-0">
+        <span className="h-1.5 w-1.5 rounded-full bg-[#575754]" />
+        Local-only
+      </span>
+    )
+  }
+
+  if (!user || syncStatus.state === 'signed_out') {
+    return (
+      <button
+        type="button"
+        onClick={onOpenSignIn}
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#1C1C1C] bg-[#EEF0F2] hover:bg-[#ECEBE4] border border-[#DADDD8] rounded-[6px] shrink-0 transition-colors cursor-pointer"
+      >
+        <span className="h-1.5 w-1.5 rounded-full bg-[#B45309]" />
+        Sign in to sync
+      </button>
+    )
+  }
+
+  const dotColor =
+    syncStatus.state === 'synced'
+      ? 'bg-[#15803D]'
+      : syncStatus.state === 'syncing'
+        ? 'bg-[#1D4ED8] animate-pulse'
+        : syncStatus.state === 'offline'
+          ? 'bg-[#B45309]'
+          : 'bg-[#BE123C]'
+
+  const label =
+    syncStatus.state === 'synced'
+      ? 'Synced'
+      : syncStatus.state === 'syncing'
+        ? 'Syncing'
+        : syncStatus.state === 'offline'
+          ? 'Offline'
+          : 'Sync error'
+
+  const titleText =
+    syncStatus.state === 'synced'
+      ? `Synced as ${user.email ?? 'account'} · Last synced ${new Date(syncStatus.lastSyncedAt).toLocaleTimeString()}`
+      : syncStatus.state === 'error'
+        ? syncStatus.message
+        : `Signed in as ${user.email ?? 'account'}`
+
+  return (
+    <div className="flex items-center gap-1.5 shrink-0">
+      <button
+        type="button"
+        onClick={() => void handleManualSync()}
+        title={titleText}
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#575754] hover:text-[#1C1C1C] bg-[#EEF0F2] hover:bg-[#ECEBE4] border border-[#DADDD8] rounded-[6px] transition-colors cursor-pointer"
+      >
+        <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} />
+        <span>{label}</span>
+        <RefreshIcon
+          size={11}
+          className={syncStatus.state === 'syncing' ? 'animate-spin' : ''}
+        />
+      </button>
+
+      <button
+        type="button"
+        onClick={() => void onSignOut()}
+        title={`Sign out (${user.email ?? 'account'})`}
+        aria-label="Sign out"
+        className="h-7 w-7 inline-flex items-center justify-center rounded-[6px] text-[#575754] hover:text-[#1C1C1C] bg-[#EEF0F2] hover:bg-[#ECEBE4] border border-[#DADDD8] transition-colors cursor-pointer"
+      >
+        <LogOutIcon size={12} />
+      </button>
+    </div>
+  )
+}
+
+export function AppShell({
+  children,
+  syncStatus,
+  user,
+  onSignOut,
+  onOpenSignIn,
+}: AppShellProps) {
   const activeModule = useAppStore((s) => s.activeModule)
   const setActiveModule = useAppStore((s) => s.setActiveModule)
 
@@ -65,10 +176,12 @@ export function AppShell({ children }: AppShellProps) {
             </nav>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#575754] bg-[#EEF0F2] border border-[#DADDD8] rounded-[6px] shrink-0">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#15803D]" />
-            Local-first
-          </span>
+          <SyncPill
+            syncStatus={syncStatus}
+            user={user}
+            onSignOut={onSignOut}
+            onOpenSignIn={onOpenSignIn}
+          />
         </div>
 
         {/* Mobile navigation strip */}

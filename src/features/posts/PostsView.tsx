@@ -15,7 +15,13 @@ import { Dialog } from '../../components/ui/Dialog'
 import { Select } from '../../components/ui/Select'
 import { db } from '../../db/dexie'
 import { postEntrySchema } from '../../lib/schemas'
-import type { PostItem, PostPlatform, PostStatus } from '../../types/domain'
+import type {
+  PostItem,
+  PostPlatform,
+  PostStatus,
+  SocialAccount,
+} from '../../types/domain'
+import { SocialAccountsSection } from './SocialAccountsSection'
 
 type PostsQueryState =
   | { status: 'loading' }
@@ -41,8 +47,10 @@ const STATUS_OPTIONS: Array<{ value: PostStatus; label: string }> = [
 
 const PLATFORM_OPTIONS: Array<{ value: PostPlatform; label: string }> = [
   { value: 'x', label: 'X' },
-  { value: 'linkedin', label: 'LinkedIn' },
+  { value: 'instagram', label: 'Instagram' },
   { value: 'youtube', label: 'YouTube' },
+  { value: 'threads', label: 'Threads' },
+  { value: 'linkedin', label: 'LinkedIn' },
   { value: 'blog', label: 'Blog' },
   { value: 'other', label: 'Other' },
 ]
@@ -59,8 +67,10 @@ const STATUS_TONE: Record<
 
 const PLATFORM_LABEL: Record<PostPlatform, string> = {
   x: 'X',
-  linkedin: 'LinkedIn',
+  instagram: 'Instagram',
   youtube: 'YouTube',
+  threads: 'Threads',
+  linkedin: 'LinkedIn',
   blog: 'Blog',
   other: 'Other',
 }
@@ -72,8 +82,19 @@ export function PostsView() {
   const [stageFilter, setStageFilter] = useState<PostStatus | 'all'>('all')
   const [modalOpen, setModalOpen] = useState(false)
   const [editingPost, setEditingPost] = useState<PostItem | null>(null)
+  const [draftAccount, setDraftAccount] = useState<SocialAccount | null>(null)
   const [deletingPost, setDeletingPost] = useState<PostItem | null>(null)
   const [retryTick, setRetryTick] = useState(0)
+
+  const socialAccounts = useLiveQuery(() => db.socialAccounts.toArray(), [])
+
+  const accountById = useMemo(() => {
+    const map = new Map<string, SocialAccount>()
+    for (const acc of socialAccounts ?? []) {
+      map.set(acc.id, acc)
+    }
+    return map
+  }, [socialAccounts])
 
   const rawState = useLiveQuery<PostsQueryState>(async () => {
     try {
@@ -93,7 +114,7 @@ export function PostsView() {
     setRetryTick((t) => t + 1)
   }, [])
 
-  const { counts, filtered } = useMemo(() => {
+  const { counts, filtered, postCountsByAccount } = useMemo(() => {
     const countMap: Record<PostStatus | 'all', number> = {
       all: 0,
       idea: 0,
@@ -101,15 +122,24 @@ export function PostsView() {
       scheduled: 0,
       published: 0,
     }
+    const accountCountMap: Record<string, number> = {}
 
     if (state.status !== 'ready') {
-      return { counts: countMap, filtered: [] as PostItem[] }
+      return {
+        counts: countMap,
+        filtered: [] as PostItem[],
+        postCountsByAccount: accountCountMap,
+      }
     }
 
     const sorted = [...state.items].sort((a, b) => b.updatedAt - a.updatedAt)
     countMap.all = sorted.length
     for (const post of sorted) {
       countMap[post.status] += 1
+      if (post.socialAccountId) {
+        accountCountMap[post.socialAccountId] =
+          (accountCountMap[post.socialAccountId] ?? 0) + 1
+      }
     }
 
     const visible =
@@ -117,7 +147,11 @@ export function PostsView() {
         ? sorted
         : sorted.filter((p) => p.status === stageFilter)
 
-    return { counts: countMap, filtered: visible }
+    return {
+      counts: countMap,
+      filtered: visible,
+      postCountsByAccount: accountCountMap,
+    }
   }, [state, stageFilter])
 
   async function updateStatus(post: PostItem, nextStatus: PostStatus) {
@@ -144,11 +178,19 @@ export function PostsView() {
 
   function openAddModal() {
     setEditingPost(null)
+    setDraftAccount(null)
+    setModalOpen(true)
+  }
+
+  function openDraftForAccount(account: SocialAccount) {
+    setEditingPost(null)
+    setDraftAccount(account)
     setModalOpen(true)
   }
 
   function openEditModal(post: PostItem) {
     setEditingPost(post)
+    setDraftAccount(null)
     setModalOpen(true)
   }
 
@@ -170,6 +212,12 @@ export function PostsView() {
           <span>New Post</span>
         </Button>
       </div>
+
+      {/* Creator Accounts (Instagram, X, YouTube, Threads) */}
+      <SocialAccountsSection
+        postCountsByAccount={postCountsByAccount}
+        onDraftPostForAccount={openDraftForAccount}
+      />
 
       {/* Pipeline Stage Filter */}
       <div className="flex items-center justify-between gap-3">
@@ -270,6 +318,11 @@ export function PostsView() {
                   <Badge tone={STATUS_TONE[post.status]} dot>
                     {post.status}
                   </Badge>
+                  {post.socialAccountId && accountById.get(post.socialAccountId) && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#575754] bg-[#EEF0F2] border border-[#DADDD8] rounded-[6px] px-1.5 py-0.5">
+                      @{accountById.get(post.socialAccountId)!.username}
+                    </span>
+                  )}
                   {post.scheduledDate && (
                     <span className="text-xs text-[#575754] tabular-nums">
                       {post.scheduledDate}
@@ -337,11 +390,14 @@ export function PostsView() {
       >
         {modalOpen && (
           <PostForm
-            key={editingPost?.id ?? 'new'}
+            key={editingPost?.id ?? draftAccount?.id ?? 'new'}
             initialPost={editingPost}
+            defaultAccount={draftAccount}
+            socialAccounts={socialAccounts ?? []}
             onClose={() => {
               setModalOpen(false)
               setEditingPost(null)
+              setDraftAccount(null)
             }}
           />
         )}
@@ -367,20 +423,27 @@ export function PostsView() {
 
 function PostForm({
   initialPost,
+  defaultAccount,
+  socialAccounts,
   onClose,
 }: {
   initialPost: PostItem | null
+  defaultAccount: SocialAccount | null
+  socialAccounts: SocialAccount[]
   onClose: () => void
 }) {
   const [title, setTitle] = useState(initialPost?.title ?? '')
   const [platform, setPlatform] = useState<PostPlatform>(
-    initialPost?.platform ?? 'x',
+    initialPost?.platform ?? defaultAccount?.platform ?? 'x',
   )
   const [status, setStatus] = useState<PostStatus>(
     initialPost?.status ?? 'idea',
   )
   const [scheduledDate, setScheduledDate] = useState(
     initialPost?.scheduledDate ?? '',
+  )
+  const [socialAccountId, setSocialAccountId] = useState(
+    initialPost?.socialAccountId ?? defaultAccount?.id ?? '',
   )
   const [content, setContent] = useState(initialPost?.content ?? '')
   const [error, setError] = useState<string | null>(null)
@@ -396,6 +459,7 @@ function PostForm({
       status,
       platform,
       scheduledDate: scheduledDate.trim() || undefined,
+      socialAccountId: socialAccountId || undefined,
     })
 
     if (!parsed.success) {
@@ -443,7 +507,7 @@ function PostForm({
           htmlFor="post-title"
           className="block text-xs font-medium text-[#575754] mb-1.5"
         >
-          Title / hook
+          Title / hook<span aria-hidden="true" className="text-[#BE123C] ml-0.5">*</span>
         </label>
         <input
           id="post-title"
@@ -462,7 +526,7 @@ function PostForm({
             htmlFor="post-platform"
             className="block text-xs font-medium text-[#575754] mb-1.5"
           >
-            Platform
+            Platform<span aria-hidden="true" className="text-[#BE123C] ml-0.5">*</span>
           </label>
           <Select
             id="post-platform"
@@ -478,7 +542,7 @@ function PostForm({
             htmlFor="post-status"
             className="block text-xs font-medium text-[#575754] mb-1.5"
           >
-            Status
+            Status<span aria-hidden="true" className="text-[#BE123C] ml-0.5">*</span>
           </label>
           <Select
             id="post-status"
@@ -507,6 +571,34 @@ function PostForm({
           />
         </div>
       </div>
+
+      {socialAccounts.length > 0 && (
+        <div>
+          <label
+            htmlFor="post-account"
+            className="block text-xs font-medium text-[#575754] mb-1.5"
+          >
+            Creator Account (opt)
+          </label>
+          <Select
+            id="post-account"
+            value={socialAccountId}
+            onChange={(val) => {
+              setSocialAccountId(val)
+              const acc = socialAccounts.find((a) => a.id === val)
+              if (acc) setPlatform(acc.platform)
+            }}
+            options={[
+              { value: '', label: 'None' },
+              ...socialAccounts.map((acc) => ({
+                value: acc.id,
+                label: `@${acc.username} (${PLATFORM_LABEL[acc.platform]})`,
+              })),
+            ]}
+            ariaLabel="Creator Account"
+          />
+        </div>
+      )}
 
       <div>
         <label

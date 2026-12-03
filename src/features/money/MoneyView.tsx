@@ -531,7 +531,7 @@ function MoneyEntryForm({
             htmlFor="money-amount"
             className="block text-xs font-medium text-[#575754] mb-1.5"
           >
-            Amount (₹)
+            Amount (₹)<span aria-hidden="true" className="text-[#BE123C] ml-0.5">*</span>
           </label>
           <input
             id="money-amount"
@@ -549,7 +549,7 @@ function MoneyEntryForm({
             htmlFor="money-account"
             className="block text-xs font-medium text-[#575754] mb-1.5"
           >
-            Account
+            Account<span aria-hidden="true" className="text-[#BE123C] ml-0.5">*</span>
           </label>
           <Select
             id="money-account"
@@ -566,7 +566,7 @@ function MoneyEntryForm({
           htmlFor="money-note"
           className="block text-xs font-medium text-[#575754] mb-1.5"
         >
-          Note
+          Note<span aria-hidden="true" className="text-[#BE123C] ml-0.5">*</span>
         </label>
         <input
           id="money-note"
@@ -584,7 +584,7 @@ function MoneyEntryForm({
             htmlFor="money-category"
             className="block text-xs font-medium text-[#575754] mb-1.5"
           >
-            Category
+            Category<span aria-hidden="true" className="text-[#BE123C] ml-0.5">*</span>
           </label>
           <input
             id="money-category"
@@ -600,7 +600,7 @@ function MoneyEntryForm({
             htmlFor="money-date"
             className="block text-xs font-medium text-[#575754] mb-1.5"
           >
-            Date
+            Date<span aria-hidden="true" className="text-[#BE123C] ml-0.5">*</span>
           </label>
           <DatePicker
             id="money-date"

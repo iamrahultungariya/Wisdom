@@ -141,3 +141,70 @@ export function EditIcon({ size = 15, ...props }: IconProps) {
     </svg>
   )
 }
+
+export function RefreshIcon({ size = 15, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+      <path d="M3 3v5h5" />
+      <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+      <path d="M16 16h5v5" />
+    </svg>
+  )
+}
+
+export function LinkIcon({ size = 15, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+    </svg>
+  )
+}
+
+export function LogOutIcon({ size = 15, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="M16 17l5-5-5-5" />
+      <path d="M21 12H9" />
+    </svg>
+  )
+}
+
+export function XPlatformIcon({ size = 14, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <path d="M4 4l16 16" />
+      <path d="M20 4L4 20" />
+    </svg>
+  )
+}
+
+export function InstagramIcon({ size = 14, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <rect x="3" y="3" width="18" height="18" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <path d="M17.5 6.5h.01" />
+    </svg>
+  )
+}
+
+export function YouTubeIcon({ size = 14, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <rect x="2.5" y="5" width="19" height="14" rx="4" />
+      <path d="M10 9.5l5 2.5-5 2.5v-5z" />
+    </svg>
+  )
+}
+
+export function ThreadsIcon({ size = 14, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <path d="M19 12a7 7 0 1 0-2.5 5.4" />
+      <path d="M15.5 11.5a3.5 3.5 0 1 0-3.5 3.5c2 0 3.5-1.2 3.5-3.5V9" />
+    </svg>
+  )
+}

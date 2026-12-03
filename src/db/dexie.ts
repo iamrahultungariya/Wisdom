@@ -4,13 +4,31 @@ import type {
   MoneyTransaction,
   PostItem,
   ScheduleBlock,
+  SocialAccount,
 } from '../types/domain'
+
+export type SyncTableName =
+  | 'transactions'
+  | 'schedule_blocks'
+  | 'calendar_plans'
+  | 'social_accounts'
+  | 'posts'
+
+export interface DeletedRecord {
+  /** Composite key `${table}:${id}` */
+  key: string
+  table: SyncTableName
+  id: string
+  deletedAt: number
+}
 
 class WisdomDatabase extends Dexie {
   transactions!: EntityTable<MoneyTransaction, 'id'>
   scheduleBlocks!: EntityTable<ScheduleBlock, 'id'>
   calendarPlans!: EntityTable<CalendarPlan, 'id'>
+  socialAccounts!: EntityTable<SocialAccount, 'id'>
   posts!: EntityTable<PostItem, 'id'>
+  deletedRecords!: EntityTable<DeletedRecord, 'key'>
 
   constructor() {
     super('wisdom_personal_os')
@@ -19,6 +37,15 @@ class WisdomDatabase extends Dexie {
       scheduleBlocks: 'id, date, startTime, completed, createdAt',
       calendarPlans: 'id, date, kind, completed, createdAt',
       posts: 'id, status, platform, scheduledDate, updatedAt, createdAt',
+    })
+    this.version(2).stores({
+      transactions: 'id, date, type, account, category, createdAt, updatedAt',
+      scheduleBlocks: 'id, date, startTime, completed, createdAt, updatedAt',
+      calendarPlans: 'id, date, kind, completed, createdAt, updatedAt',
+      socialAccounts: 'id, platform, username, fetchedAt, updatedAt, createdAt',
+      posts:
+        'id, status, platform, scheduledDate, socialAccountId, updatedAt, createdAt',
+      deletedRecords: 'key, table, id, deletedAt',
     })
   }
 }

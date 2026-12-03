@@ -1,194 +1,612 @@
-import { db } from './dexie'
+import type { RealtimeChannel } from '@supabase/supabase-js'
+import { db, type SyncTableName } from './dexie'
 import { getSupabaseClient } from '../lib/supabase'
 import type {
   CalendarPlan,
   MoneyTransaction,
   PostItem,
   ScheduleBlock,
+  SocialAccount,
 } from '../types/domain'
 
 export type SyncStatus =
   | { state: 'local_only' }
+  | { state: 'signed_out' }
+  | { state: 'offline' }
   | { state: 'syncing' }
   | { state: 'synced'; lastSyncedAt: number }
   | { state: 'error'; message: string }
 
+type SyncListener = (status: SyncStatus) => void
+
+const listeners = new Set<SyncListener>()
+let currentStatus: SyncStatus = { state: 'local_only' }
+let isApplyingRemote = false
+let hooksAttached = false
+let syncInFlight: Promise<SyncStatus> | null = null
+let debounceTimer: ReturnType<typeof setTimeout> | null = null
+let realtimeChannel: RealtimeChannel | null = null
+let activeRealtimeUserId: string | null = null
+
+const LAST_SYNC_KEY_PREFIX = 'wisdom-last-sync-'
+const LAST_USER_KEY = 'wisdom-last-sync-user'
+
+function emitStatus(next: SyncStatus) {
+  currentStatus = next
+  for (const listener of listeners) {
+    listener(next)
+  }
+}
+
+export function getSyncStatus(): SyncStatus {
+  return currentStatus
+}
+
+export function subscribeSyncStatus(listener: SyncListener): () => void {
+  listeners.add(listener)
+  listener(currentStatus)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+function getLastSyncedAt(userId: string): number {
+  const raw = localStorage.getItem(`${LAST_SYNC_KEY_PREFIX}${userId}`)
+  const parsed = raw ? Number(raw) : 0
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0
+}
+
+function setLastSyncedAt(userId: string, ts: number) {
+  localStorage.setItem(`${LAST_SYNC_KEY_PREFIX}${userId}`, String(ts))
+}
+
+function mapRemoteTransaction(r: Record<string, unknown>): MoneyTransaction {
+  return {
+    id: String(r.id),
+    type: r.type as MoneyTransaction['type'],
+    amountInPaise: Number(r.amount_in_paise),
+    account: r.account as MoneyTransaction['account'],
+    note: String(r.note),
+    category: String(r.category),
+    date: String(r.date),
+    linkedPlanId: r.linked_plan_id ? String(r.linked_plan_id) : undefined,
+    createdAt: Number(r.created_at),
+    updatedAt: r.updated_at ? Number(r.updated_at) : Number(r.created_at),
+  }
+}
+
+function mapRemoteSchedule(r: Record<string, unknown>): ScheduleBlock {
+  return {
+    id: String(r.id),
+    title: String(r.title),
+    date: String(r.date),
+    startTime: String(r.start_time),
+    durationMinutes:
+      r.duration_minutes != null ? Number(r.duration_minutes) : undefined,
+    completed: Boolean(r.completed),
+    notes: r.notes ? String(r.notes) : undefined,
+    createdAt: Number(r.created_at),
+    updatedAt: r.updated_at ? Number(r.updated_at) : Number(r.created_at),
+  }
+}
+
+function mapRemotePlan(r: Record<string, unknown>): CalendarPlan {
+  return {
+    id: String(r.id),
+    title: String(r.title),
+    date: String(r.date),
+    kind: r.kind as CalendarPlan['kind'],
+    expectedAmountInPaise: r.expected_amount_in_paise
+      ? Number(r.expected_amount_in_paise)
+      : undefined,
+    expectedType: (r.expected_type as CalendarPlan['expectedType']) ?? undefined,
+    completed: Boolean(r.completed),
+    notes: r.notes ? String(r.notes) : undefined,
+    createdAt: Number(r.created_at),
+    updatedAt: r.updated_at ? Number(r.updated_at) : Number(r.created_at),
+  }
+}
+
+function mapRemoteSocialAccount(r: Record<string, unknown>): SocialAccount {
+  return {
+    id: String(r.id),
+    platform: r.platform as SocialAccount['platform'],
+    profileUrl: String(r.profile_url),
+    username: String(r.username),
+    displayName: String(r.display_name),
+    bio: String(r.bio ?? ''),
+    avatarUrl: r.avatar_url ? String(r.avatar_url) : undefined,
+    bannerUrl: r.banner_url ? String(r.banner_url) : undefined,
+    followersCount: r.followers_count ? String(r.followers_count) : undefined,
+    fetchedAt: Number(r.fetched_at),
+    createdAt: Number(r.created_at),
+    updatedAt: Number(r.updated_at),
+  }
+}
+
+function mapRemotePost(r: Record<string, unknown>): PostItem {
+  return {
+    id: String(r.id),
+    title: String(r.title),
+    content: String(r.content ?? ''),
+    status: r.status as PostItem['status'],
+    platform: r.platform as PostItem['platform'],
+    scheduledDate: r.scheduled_date ? String(r.scheduled_date) : undefined,
+    socialAccountId: r.social_account_id
+      ? String(r.social_account_id)
+      : undefined,
+    createdAt: Number(r.created_at),
+    updatedAt: Number(r.updated_at),
+  }
+}
+
+function schedulePushSync() {
+  if (debounceTimer) clearTimeout(debounceTimer)
+  debounceTimer = setTimeout(() => {
+    void syncWithSupabase()
+  }, 1500)
+}
+
 /**
- * Pulls user records from Supabase into local Dexie IndexedDB when configured
- * and authenticated. Safe no-op in local-only mode.
+ * Attaches Dexie lifecycle hooks once so any local create/update/delete
+ * automatically stamps `updatedAt`, records delete tombstones, and queues
+ * a debounced incremental sync without redundant full-table fetches.
  */
-export async function syncWithSupabase(): Promise<SyncStatus> {
-  const supabase = getSupabaseClient()
-  if (!supabase) {
-    return { state: 'local_only' }
+export function attachDexieSyncHooks() {
+  if (hooksAttached) return
+  hooksAttached = true
+
+  const registerTableHooks = <T extends { id: string; updatedAt?: number }>(
+    tableName: SyncTableName,
+    table: typeof db.transactions | typeof db.scheduleBlocks | typeof db.calendarPlans | typeof db.socialAccounts | typeof db.posts,
+  ) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const dexieTable = table as any
+    dexieTable.hook('creating', (_primKey: string, obj: T) => {
+      if (isApplyingRemote) return
+      if (!obj.updatedAt) {
+        obj.updatedAt = Date.now()
+      }
+      schedulePushSync()
+    })
+
+    dexieTable.hook('updating', (mods: Partial<T>) => {
+      if (isApplyingRemote) return
+      schedulePushSync()
+      if (mods.updatedAt === undefined) {
+        return { updatedAt: Date.now() }
+      }
+      return undefined
+    })
+
+    dexieTable.hook('deleting', (primKey: string) => {
+      if (isApplyingRemote) return
+      const now = Date.now()
+      void db.deletedRecords.put({
+        key: `${tableName}:${primKey}`,
+        table: tableName,
+        id: primKey,
+        deletedAt: now,
+      })
+      schedulePushSync()
+    })
   }
 
-  const { data: userData, error: authError } = await supabase.auth.getUser()
-  if (authError || !userData.user) {
-    return {
-      state: 'error',
-      message: authError?.message ?? 'Sign in required for cloud sync',
+  registerTableHooks('transactions', db.transactions)
+  registerTableHooks('schedule_blocks', db.scheduleBlocks)
+  registerTableHooks('calendar_plans', db.calendarPlans)
+  registerTableHooks('social_accounts', db.socialAccounts)
+  registerTableHooks('posts', db.posts)
+}
+
+async function applyRealtimeChange(
+  tableName: SyncTableName,
+  eventType: 'INSERT' | 'UPDATE' | 'DELETE',
+  row: Record<string, unknown> | null,
+  oldRow: Record<string, unknown> | null,
+) {
+  isApplyingRemote = true
+  try {
+    const id = String(row?.id ?? oldRow?.id ?? '')
+    if (!id) return
+
+    const isDeleted = eventType === 'DELETE' || Boolean(row?.deleted_at)
+
+    if (tableName === 'transactions') {
+      if (isDeleted) await db.transactions.delete(id)
+      else if (row) await db.transactions.put(mapRemoteTransaction(row))
+    } else if (tableName === 'schedule_blocks') {
+      if (isDeleted) await db.scheduleBlocks.delete(id)
+      else if (row) await db.scheduleBlocks.put(mapRemoteSchedule(row))
+    } else if (tableName === 'calendar_plans') {
+      if (isDeleted) await db.calendarPlans.delete(id)
+      else if (row) await db.calendarPlans.put(mapRemotePlan(row))
+    } else if (tableName === 'social_accounts') {
+      if (isDeleted) await db.socialAccounts.delete(id)
+      else if (row) await db.socialAccounts.put(mapRemoteSocialAccount(row))
+    } else if (tableName === 'posts') {
+      if (isDeleted) await db.posts.delete(id)
+      else if (row) await db.posts.put(mapRemotePost(row))
     }
+  } finally {
+    isApplyingRemote = false
+  }
+}
+
+export function startRealtimeSync(userId: string) {
+  const supabase = getSupabaseClient()
+  if (!supabase) return
+  if (realtimeChannel && activeRealtimeUserId === userId) return
+
+  stopRealtimeSync()
+  activeRealtimeUserId = userId
+
+  const tables: SyncTableName[] = [
+    'transactions',
+    'schedule_blocks',
+    'calendar_plans',
+    'social_accounts',
+    'posts',
+  ]
+
+  let channel = supabase.channel(`wisdom-sync-${userId}`)
+  for (const table of tables) {
+    channel = channel.on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table,
+        filter: `user_id=eq.${userId}`,
+      },
+      (payload) => {
+        void applyRealtimeChange(
+          table,
+          payload.eventType,
+          (payload.new as Record<string, unknown>) ?? null,
+          (payload.old as Record<string, unknown>) ?? null,
+        )
+      },
+    )
   }
 
-  const userId = userData.user.id
+  realtimeChannel = channel.subscribe()
+}
 
-  const [txLocal, scheduleLocal, plansLocal, postsLocal] = await Promise.all([
-    db.transactions.toArray(),
-    db.scheduleBlocks.toArray(),
-    db.calendarPlans.toArray(),
-    db.posts.toArray(),
-  ])
-
-  const upsertResults = await Promise.all([
-    txLocal.length > 0
-      ? supabase.from('transactions').upsert(
-          txLocal.map((item) => ({
-            id: item.id,
-            user_id: userId,
-            type: item.type,
-            amount_in_paise: item.amountInPaise,
-            account: item.account,
-            note: item.note,
-            category: item.category,
-            date: item.date,
-            linked_plan_id: item.linkedPlanId ?? null,
-            created_at: item.createdAt,
-          })),
-        )
-      : Promise.resolve({ error: null }),
-    scheduleLocal.length > 0
-      ? supabase.from('schedule_blocks').upsert(
-          scheduleLocal.map((item) => ({
-            id: item.id,
-            user_id: userId,
-            title: item.title,
-            date: item.date,
-            start_time: item.startTime,
-            duration_minutes: item.durationMinutes,
-            completed: item.completed,
-            notes: item.notes ?? null,
-            created_at: item.createdAt,
-          })),
-        )
-      : Promise.resolve({ error: null }),
-    plansLocal.length > 0
-      ? supabase.from('calendar_plans').upsert(
-          plansLocal.map((item) => ({
-            id: item.id,
-            user_id: userId,
-            title: item.title,
-            date: item.date,
-            kind: item.kind,
-            expected_amount_in_paise: item.expectedAmountInPaise ?? null,
-            expected_type: item.expectedType ?? null,
-            completed: item.completed,
-            notes: item.notes ?? null,
-            created_at: item.createdAt,
-          })),
-        )
-      : Promise.resolve({ error: null }),
-    postsLocal.length > 0
-      ? supabase.from('posts').upsert(
-          postsLocal.map((item) => ({
-            id: item.id,
-            user_id: userId,
-            title: item.title,
-            content: item.content,
-            status: item.status,
-            platform: item.platform,
-            scheduled_date: item.scheduledDate ?? null,
-            created_at: item.createdAt,
-            updated_at: item.updatedAt,
-          })),
-        )
-      : Promise.resolve({ error: null }),
-  ])
-
-  const firstError = upsertResults.find((res) => res.error !== null)?.error
-  if (firstError) {
-    return { state: 'error', message: firstError.message }
+export function stopRealtimeSync() {
+  const supabase = getSupabaseClient()
+  if (realtimeChannel && supabase) {
+    void supabase.removeChannel(realtimeChannel)
   }
+  realtimeChannel = null
+  activeRealtimeUserId = null
+}
 
-  // Pull latest remote snapshot
-  const [txRemote, scheduleRemote, plansRemote, postsRemote] = await Promise.all([
-    supabase.from('transactions').select('*').eq('user_id', userId),
-    supabase.from('schedule_blocks').select('*').eq('user_id', userId),
-    supabase.from('calendar_plans').select('*').eq('user_id', userId),
-    supabase.from('posts').select('*').eq('user_id', userId),
-  ])
+/**
+ * Incremental bidirectional sync between Dexie IndexedDB and Supabase:
+ * - Only pushes records modified since `lastSyncedAt` (or all on first sync)
+ * - Propagates soft-delete tombstones (`deleted_at`) so deletions sync across devices
+ * - Only pulls remote rows with `updated_at > lastSyncedAt` (zero redundant full pulls)
+ */
+export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatus> {
+  if (syncInFlight) return syncInFlight
 
-  if (txRemote.error || scheduleRemote.error || plansRemote.error || postsRemote.error) {
-    const err =
+  syncInFlight = (async (): Promise<SyncStatus> => {
+    const supabase = getSupabaseClient()
+    if (!supabase) {
+      const s: SyncStatus = { state: 'local_only' }
+      emitStatus(s)
+      return s
+    }
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      const s: SyncStatus = { state: 'offline' }
+      emitStatus(s)
+      return s
+    }
+
+    const { data: sessionData } = await supabase.auth.getSession()
+    const user = sessionData.session?.user
+    if (!user) {
+      stopRealtimeSync()
+      const s: SyncStatus = { state: 'signed_out' }
+      emitStatus(s)
+      return s
+    }
+
+    const userId = user.id
+    const previousUser = localStorage.getItem(LAST_USER_KEY)
+    if (previousUser && previousUser !== userId) {
+      // Different account signed in on this browser — clear previous user's local cache
+      isApplyingRemote = true
+      try {
+        await db.transaction(
+          'rw',
+          [
+            db.transactions,
+            db.scheduleBlocks,
+            db.calendarPlans,
+            db.socialAccounts,
+            db.posts,
+            db.deletedRecords,
+          ],
+          async () => {
+            await db.transactions.clear()
+            await db.scheduleBlocks.clear()
+            await db.calendarPlans.clear()
+            await db.socialAccounts.clear()
+            await db.posts.clear()
+            await db.deletedRecords.clear()
+          },
+        )
+      } finally {
+        isApplyingRemote = false
+      }
+      localStorage.removeItem(`${LAST_SYNC_KEY_PREFIX}${userId}`)
+    }
+    localStorage.setItem(LAST_USER_KEY, userId)
+
+    emitStatus({ state: 'syncing' })
+
+    const lastSyncedAt = forceFullPull ? 0 : getLastSyncedAt(userId)
+    const syncStartedAt = Date.now()
+
+    const [
+      txLocal,
+      scheduleLocal,
+      plansLocal,
+      socialLocal,
+      postsLocal,
+      tombstones,
+    ] = await Promise.all([
+      db.transactions.toArray(),
+      db.scheduleBlocks.toArray(),
+      db.calendarPlans.toArray(),
+      db.socialAccounts.toArray(),
+      db.posts.toArray(),
+      db.deletedRecords.toArray(),
+    ])
+
+    const dirtyTx =
+      lastSyncedAt === 0
+        ? txLocal
+        : txLocal.filter((r) => (r.updatedAt ?? r.createdAt) > lastSyncedAt)
+    const dirtySchedule =
+      lastSyncedAt === 0
+        ? scheduleLocal
+        : scheduleLocal.filter((r) => (r.updatedAt ?? r.createdAt) > lastSyncedAt)
+    const dirtyPlans =
+      lastSyncedAt === 0
+        ? plansLocal
+        : plansLocal.filter((r) => (r.updatedAt ?? r.createdAt) > lastSyncedAt)
+    const dirtySocial =
+      lastSyncedAt === 0
+        ? socialLocal
+        : socialLocal.filter((r) => r.updatedAt > lastSyncedAt)
+    const dirtyPosts =
+      lastSyncedAt === 0
+        ? postsLocal
+        : postsLocal.filter((r) => r.updatedAt > lastSyncedAt)
+
+    const upsertResults = await Promise.all([
+      dirtyTx.length > 0
+        ? supabase.from('transactions').upsert(
+            dirtyTx.map((item) => ({
+              id: item.id,
+              user_id: userId,
+              type: item.type,
+              amount_in_paise: item.amountInPaise,
+              account: item.account,
+              note: item.note,
+              category: item.category,
+              date: item.date,
+              linked_plan_id: item.linkedPlanId ?? null,
+              created_at: item.createdAt,
+              updated_at: item.updatedAt ?? item.createdAt,
+              deleted_at: null,
+            })),
+          )
+        : Promise.resolve({ error: null }),
+      dirtySchedule.length > 0
+        ? supabase.from('schedule_blocks').upsert(
+            dirtySchedule.map((item) => ({
+              id: item.id,
+              user_id: userId,
+              title: item.title,
+              date: item.date,
+              start_time: item.startTime,
+              duration_minutes: item.durationMinutes ?? null,
+              completed: item.completed,
+              notes: item.notes ?? null,
+              created_at: item.createdAt,
+              updated_at: item.updatedAt ?? item.createdAt,
+              deleted_at: null,
+            })),
+          )
+        : Promise.resolve({ error: null }),
+      dirtyPlans.length > 0
+        ? supabase.from('calendar_plans').upsert(
+            dirtyPlans.map((item) => ({
+              id: item.id,
+              user_id: userId,
+              title: item.title,
+              date: item.date,
+              kind: item.kind,
+              expected_amount_in_paise: item.expectedAmountInPaise ?? null,
+              expected_type: item.expectedType ?? null,
+              completed: item.completed,
+              notes: item.notes ?? null,
+              created_at: item.createdAt,
+              updated_at: item.updatedAt ?? item.createdAt,
+              deleted_at: null,
+            })),
+          )
+        : Promise.resolve({ error: null }),
+      dirtySocial.length > 0
+        ? supabase.from('social_accounts').upsert(
+            dirtySocial.map((item) => ({
+              id: item.id,
+              user_id: userId,
+              platform: item.platform,
+              profile_url: item.profileUrl,
+              username: item.username,
+              display_name: item.displayName,
+              bio: item.bio,
+              avatar_url: item.avatarUrl ?? null,
+              banner_url: item.bannerUrl ?? null,
+              followers_count: item.followersCount ?? null,
+              fetched_at: item.fetchedAt,
+              created_at: item.createdAt,
+              updated_at: item.updatedAt,
+              deleted_at: null,
+            })),
+          )
+        : Promise.resolve({ error: null }),
+      dirtyPosts.length > 0
+        ? supabase.from('posts').upsert(
+            dirtyPosts.map((item) => ({
+              id: item.id,
+              user_id: userId,
+              title: item.title,
+              content: item.content,
+              status: item.status,
+              platform: item.platform,
+              scheduled_date: item.scheduledDate ?? null,
+              social_account_id: item.socialAccountId ?? null,
+              created_at: item.createdAt,
+              updated_at: item.updatedAt,
+              deleted_at: null,
+            })),
+          )
+        : Promise.resolve({ error: null }),
+    ])
+
+    const upsertErr = upsertResults.find((r) => r.error !== null)?.error
+    if (upsertErr) {
+      const s: SyncStatus = { state: 'error', message: upsertErr.message }
+      emitStatus(s)
+      return s
+    }
+
+    // Push soft-delete tombstones
+    if (tombstones.length > 0) {
+      const byTable = new Map<SyncTableName, typeof tombstones>()
+      for (const t of tombstones) {
+        const list = byTable.get(t.table) ?? []
+        list.push(t)
+        byTable.set(t.table, list)
+      }
+
+      const deleteResults = await Promise.all(
+        Array.from(byTable.entries()).map(async ([table, records]) => {
+          const ids = records.map((r) => r.id)
+          const now = Date.now()
+          return supabase
+            .from(table)
+            .update({ deleted_at: now, updated_at: now })
+            .eq('user_id', userId)
+            .in('id', ids)
+        }),
+      )
+
+      const delErr = deleteResults.find((r) => r.error !== null)?.error
+      if (delErr) {
+        const s: SyncStatus = { state: 'error', message: delErr.message }
+        emitStatus(s)
+        return s
+      }
+
+      await db.deletedRecords.bulkDelete(tombstones.map((t) => t.key))
+    }
+
+    // Incremental pull: only rows changed since lastSyncedAt
+    const buildPullQuery = (table: SyncTableName) => {
+      const q = supabase.from(table).select('*').eq('user_id', userId)
+      if (lastSyncedAt > 0) {
+        return q.gt('updated_at', lastSyncedAt)
+      }
+      return q.is('deleted_at', null)
+    }
+
+    const [txRemote, scheduleRemote, plansRemote, socialRemote, postsRemote] =
+      await Promise.all([
+        buildPullQuery('transactions'),
+        buildPullQuery('schedule_blocks'),
+        buildPullQuery('calendar_plans'),
+        buildPullQuery('social_accounts'),
+        buildPullQuery('posts'),
+      ])
+
+    const pullErr =
       txRemote.error ??
       scheduleRemote.error ??
       plansRemote.error ??
+      socialRemote.error ??
       postsRemote.error
-    return { state: 'error', message: err?.message ?? 'Sync fetch failed' }
-  }
 
-  await db.transaction(
-    'rw',
-    [db.transactions, db.scheduleBlocks, db.calendarPlans, db.posts],
-    async () => {
-      if (txRemote.data) {
-        const mapped: MoneyTransaction[] = txRemote.data.map((r) => ({
-          id: String(r.id),
-          type: r.type,
-          amountInPaise: Number(r.amount_in_paise),
-          account: r.account,
-          note: String(r.note),
-          category: String(r.category),
-          date: String(r.date),
-          linkedPlanId: r.linked_plan_id ? String(r.linked_plan_id) : undefined,
-          createdAt: Number(r.created_at),
-        }))
-        await db.transactions.bulkPut(mapped)
-      }
-      if (scheduleRemote.data) {
-        const mapped: ScheduleBlock[] = scheduleRemote.data.map((r) => ({
-          id: String(r.id),
-          title: String(r.title),
-          date: String(r.date),
-          startTime: String(r.start_time),
-          durationMinutes: Number(r.duration_minutes),
-          completed: Boolean(r.completed),
-          notes: r.notes ? String(r.notes) : undefined,
-          createdAt: Number(r.created_at),
-        }))
-        await db.scheduleBlocks.bulkPut(mapped)
-      }
-      if (plansRemote.data) {
-        const mapped: CalendarPlan[] = plansRemote.data.map((r) => ({
-          id: String(r.id),
-          title: String(r.title),
-          date: String(r.date),
-          kind: r.kind,
-          expectedAmountInPaise: r.expected_amount_in_paise
-            ? Number(r.expected_amount_in_paise)
-            : undefined,
-          expectedType: r.expected_type ?? undefined,
-          completed: Boolean(r.completed),
-          notes: r.notes ? String(r.notes) : undefined,
-          createdAt: Number(r.created_at),
-        }))
-        await db.calendarPlans.bulkPut(mapped)
-      }
-      if (postsRemote.data) {
-        const mapped: PostItem[] = postsRemote.data.map((r) => ({
-          id: String(r.id),
-          title: String(r.title),
-          content: String(r.content),
-          status: r.status,
-          platform: r.platform,
-          scheduledDate: r.scheduled_date ? String(r.scheduled_date) : undefined,
-          createdAt: Number(r.created_at),
-          updatedAt: Number(r.updated_at),
-        }))
-        await db.posts.bulkPut(mapped)
-      }
-    },
-  )
+    if (pullErr) {
+      const s: SyncStatus = { state: 'error', message: pullErr.message }
+      emitStatus(s)
+      return s
+    }
 
-  return { state: 'synced', lastSyncedAt: Date.now() }
+    isApplyingRemote = true
+    try {
+      await db.transaction(
+        'rw',
+        [
+          db.transactions,
+          db.scheduleBlocks,
+          db.calendarPlans,
+          db.socialAccounts,
+          db.posts,
+        ],
+        async () => {
+          const applyRows = async <T>(
+            rows: Record<string, unknown>[] | null,
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            table: any,
+            mapper: (r: Record<string, unknown>) => T,
+          ) => {
+            if (!rows || rows.length === 0) return
+            const toPut: T[] = []
+            const toDelete: string[] = []
+            for (const r of rows) {
+              if (r.deleted_at) toDelete.push(String(r.id))
+              else toPut.push(mapper(r))
+            }
+            if (toPut.length > 0) await table.bulkPut(toPut)
+            if (toDelete.length > 0) await table.bulkDelete(toDelete)
+          }
+
+          await applyRows(txRemote.data, db.transactions, mapRemoteTransaction)
+          await applyRows(
+            scheduleRemote.data,
+            db.scheduleBlocks,
+            mapRemoteSchedule,
+          )
+          await applyRows(plansRemote.data, db.calendarPlans, mapRemotePlan)
+          await applyRows(
+            socialRemote.data,
+            db.socialAccounts,
+            mapRemoteSocialAccount,
+          )
+          await applyRows(postsRemote.data, db.posts, mapRemotePost)
+        },
+      )
+    } finally {
+      isApplyingRemote = false
+    }
+
+    setLastSyncedAt(userId, syncStartedAt)
+    startRealtimeSync(userId)
+
+    const s: SyncStatus = { state: 'synced', lastSyncedAt: syncStartedAt }
+    emitStatus(s)
+    return s
+  })().finally(() => {
+    syncInFlight = null
+  })
+
+  return syncInFlight
 }

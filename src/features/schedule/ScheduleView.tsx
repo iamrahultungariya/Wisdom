@@ -113,7 +113,7 @@ export function ScheduleView() {
     let totalMinutes = 0
     for (const block of sortedBlocks) {
       if (block.completed) completed += 1
-      totalMinutes += block.durationMinutes
+      totalMinutes += block.durationMinutes ?? 0
     }
     return {
       total: sortedBlocks.length,
@@ -138,7 +138,9 @@ export function ScheduleView() {
   async function confirmDelete(block: ScheduleBlock) {
     await db.scheduleBlocks.delete(block.id)
     toast(`Removed "${block.title}"`, {
-      description: `${block.startTime} · ${formatDuration(block.durationMinutes)}`,
+      description: block.durationMinutes
+        ? `${block.startTime} · ${formatDuration(block.durationMinutes)}`
+        : block.startTime,
       action: {
         label: 'Undo',
         onClick: () => {
@@ -350,8 +352,9 @@ export function ScheduleView() {
                 </button>
 
                 <div className="text-xs font-medium text-[#575754] tabular-nums shrink-0 w-24 sm:w-28">
-                  {block.startTime} –{' '}
-                  {computeEndTime(block.startTime, block.durationMinutes)}
+                  {block.durationMinutes != null
+                    ? `${block.startTime} – ${computeEndTime(block.startTime, block.durationMinutes)}`
+                    : block.startTime}
                 </div>
 
                 <div className="min-w-0 flex-1">
@@ -374,9 +377,11 @@ export function ScheduleView() {
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
-                <Badge tone="neutral" className="tabular-nums mr-1">
-                  {formatDuration(block.durationMinutes)}
-                </Badge>
+                {block.durationMinutes != null && (
+                  <Badge tone="neutral" className="tabular-nums mr-1">
+                    {formatDuration(block.durationMinutes)}
+                  </Badge>
+                )}
                 <button
                   type="button"
                   onClick={() => openEditModal(block)}
@@ -461,7 +466,9 @@ function ScheduleBlockForm({
   const [date, setDate] = useState(initialBlock?.date ?? defaultDate)
   const [startTime, setStartTime] = useState(initialBlock?.startTime ?? '09:00')
   const [duration, setDuration] = useState(
-    String(initialBlock?.durationMinutes ?? 60),
+    initialBlock?.durationMinutes != null
+      ? String(initialBlock.durationMinutes)
+      : '',
   )
   const [notes, setNotes] = useState(initialBlock?.notes ?? '')
   const [error, setError] = useState<string | null>(null)
@@ -471,11 +478,14 @@ function ScheduleBlockForm({
     e.preventDefault()
     setError(null)
 
+    const trimmedDuration = duration.trim()
+    const parsedDuration = trimmedDuration ? Number(trimmedDuration) : undefined
+
     const parsed = scheduleEntrySchema.safeParse({
       title,
       date,
       startTime,
-      durationMinutes: Number(duration),
+      durationMinutes: parsedDuration,
       notes: notes.trim() || undefined,
     })
 
@@ -498,7 +508,9 @@ function ScheduleBlockForm({
           createdAt: Date.now(),
         })
         toast.success(`Scheduled "${parsed.data.title}"`, {
-          description: `${parsed.data.date} at ${parsed.data.startTime} (${parsed.data.durationMinutes}m)`,
+          description: parsed.data.durationMinutes
+            ? `${parsed.data.date} at ${parsed.data.startTime} (${parsed.data.durationMinutes}m)`
+            : `${parsed.data.date} at ${parsed.data.startTime}`,
           action: {
             label: 'Undo',
             onClick: () => {
@@ -520,7 +532,7 @@ function ScheduleBlockForm({
           htmlFor="sched-title"
           className="block text-xs font-medium text-[#575754] mb-1.5"
         >
-          Task title
+          Task title<span aria-hidden="true" className="text-[#BE123C] ml-0.5">*</span>
         </label>
         <input
           id="sched-title"
@@ -539,7 +551,7 @@ function ScheduleBlockForm({
             htmlFor="sched-date"
             className="block text-xs font-medium text-[#575754] mb-1.5"
           >
-            Date
+            Date<span aria-hidden="true" className="text-[#BE123C] ml-0.5">*</span>
           </label>
           <DatePicker
             id="sched-date"
@@ -553,7 +565,7 @@ function ScheduleBlockForm({
             htmlFor="sched-time"
             className="block text-xs font-medium text-[#575754] mb-1.5"
           >
-            Start
+            Start<span aria-hidden="true" className="text-[#BE123C] ml-0.5">*</span>
           </label>
           <TimePicker
             id="sched-time"
@@ -567,7 +579,7 @@ function ScheduleBlockForm({
             htmlFor="sched-duration"
             className="block text-xs font-medium text-[#575754] mb-1.5"
           >
-            Duration (m)
+            Duration (m, opt)
           </label>
           <input
             id="sched-duration"
@@ -575,6 +587,7 @@ function ScheduleBlockForm({
             min={5}
             max={720}
             step={5}
+            placeholder="Optional"
             value={duration}
             onChange={(e) => setDuration(e.target.value)}
             className={`${inputClass} tabular-nums`}

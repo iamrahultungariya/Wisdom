@@ -707,7 +707,7 @@ function PlanForm({
           htmlFor="plan-title"
           className="block text-xs font-medium text-[#575754] mb-1.5"
         >
-          Plan title
+          Plan title<span aria-hidden="true" className="text-[#BE123C] ml-0.5">*</span>
         </label>
         <input
           id="plan-title"
@@ -726,7 +726,7 @@ function PlanForm({
             htmlFor="plan-date"
             className="block text-xs font-medium text-[#575754] mb-1.5"
           >
-            Target date
+            Target date<span aria-hidden="true" className="text-[#BE123C] ml-0.5">*</span>
           </label>
           <DatePicker
             id="plan-date"
@@ -740,7 +740,7 @@ function PlanForm({
             htmlFor="plan-kind"
             className="block text-xs font-medium text-[#575754] mb-1.5"
           >
-            Kind
+            Kind<span aria-hidden="true" className="text-[#BE123C] ml-0.5">*</span>
           </label>
           <Select
             id="plan-kind"
@@ -760,7 +760,7 @@ function PlanForm({
               htmlFor="plan-amount"
               className="block text-xs font-medium text-[#575754] mb-1.5"
             >
-              Expected Amount (₹)
+              Expected Amount (₹)<span aria-hidden="true" className="text-[#BE123C] ml-0.5">*</span>
             </label>
             <input
               id="plan-amount"
@@ -777,7 +777,7 @@ function PlanForm({
               htmlFor="plan-direction"
               className="block text-xs font-medium text-[#575754] mb-1.5"
             >
-              Direction
+              Direction<span aria-hidden="true" className="text-[#BE123C] ml-0.5">*</span>
             </label>
             <Select
               id="plan-direction"

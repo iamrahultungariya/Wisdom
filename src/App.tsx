@@ -3,13 +3,24 @@ import { domAnimation, LazyMotion, MotionConfig } from 'framer-motion'
 import { Toaster } from 'sonner'
 import { AppShell } from './components/layout/AppShell'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
+import { AuthPage } from './features/auth/AuthPage'
+import { useAuth } from './features/auth/useAuth'
 import { CalendarView } from './features/calendar/CalendarView'
 import { MoneyView } from './features/money/MoneyView'
 import { PostsView } from './features/posts/PostsView'
 import { ScheduleView } from './features/schedule/ScheduleView'
 import { useAppStore } from './store/useAppStore'
 
-const queryClient = new QueryClient()
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 5 * 60 * 1000,
+      gcTime: 30 * 60 * 1000,
+      refetchOnWindowFocus: false,
+      retry: 1,
+    },
+  },
+})
 
 function ActiveWorkspace() {
   const activeModule = useAppStore((s) => s.activeModule)
@@ -27,14 +38,49 @@ function ActiveWorkspace() {
 }
 
 export function App() {
+  const {
+    configured,
+    loading,
+    user,
+    syncStatus,
+    localOnlyBypass,
+    verification,
+    enableLocalOnlyMode,
+    exitLocalOnlyMode,
+    signOut,
+    clearVerification,
+  } = useAuth()
+
+  const showAuthPage = configured && !loading && !user && !localOnlyBypass
+
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <LazyMotion features={domAnimation} strict>
           <MotionConfig reducedMotion="user">
-            <AppShell>
-              <ActiveWorkspace />
-            </AppShell>
+            {loading ? (
+              <div className="min-h-screen bg-[#FAFAFF] flex items-center justify-center">
+                <div className="flex items-center gap-2 text-xs text-[#575754]">
+                  <span className="h-2 w-2 rounded-full bg-[#1C1C1C] animate-pulse" />
+                  <span>Loading Wisdom...</span>
+                </div>
+              </div>
+            ) : showAuthPage ? (
+              <AuthPage
+                verification={verification}
+                onClearVerification={clearVerification}
+                onContinueOffline={enableLocalOnlyMode}
+              />
+            ) : (
+              <AppShell
+                syncStatus={syncStatus}
+                user={user}
+                onSignOut={signOut}
+                onOpenSignIn={exitLocalOnlyMode}
+              >
+                <ActiveWorkspace />
+              </AppShell>
+            )}
             <Toaster
               theme="light"
               position="bottom-right"

@@ -15,8 +15,10 @@ export const moneyEntrySchema = z.object({
 export const scheduleEntrySchema = z.object({
   title: z.string().trim().min(1, 'Task title is required').max(120),
   date: z.string().regex(isoDateRegex, 'Invalid date format'),
-  startTime: z.string().regex(timeRegex, 'Invalid time format (HH:mm)'),
-  durationMinutes: z.number().int().min(5).max(720),
+  startTime: z
+    .string()
+    .regex(timeRegex, 'Enter a valid time with 2-digit minutes (00–59)'),
+  durationMinutes: z.number().int().min(5).max(720).optional(),
   notes: z.string().trim().max(300).optional(),
 })
 
@@ -33,11 +35,32 @@ export const postEntrySchema = z.object({
   title: z.string().trim().min(1, 'Post title is required').max(160),
   content: z.string().trim().max(10000),
   status: z.enum(['idea', 'draft', 'scheduled', 'published']),
-  platform: z.enum(['x', 'linkedin', 'youtube', 'blog', 'other']),
+  platform: z.enum([
+    'x',
+    'instagram',
+    'youtube',
+    'threads',
+    'linkedin',
+    'blog',
+    'other',
+  ]),
   scheduledDate: z.string().regex(isoDateRegex).optional(),
+  socialAccountId: z.string().trim().min(1).optional(),
+})
+
+export const socialAccountSchema = z.object({
+  platform: z.enum(['instagram', 'x', 'youtube', 'threads']),
+  profileUrl: z.string().trim().url('Enter a valid profile URL'),
+  username: z.string().trim().min(1, 'Username is required').max(80),
+  displayName: z.string().trim().min(1, 'Display name is required').max(120),
+  bio: z.string().trim().max(600),
+  avatarUrl: z.string().trim().url().optional().or(z.literal('')),
+  bannerUrl: z.string().trim().url().optional().or(z.literal('')),
+  followersCount: z.string().trim().max(40).optional(),
 })
 
 export type MoneyEntryInput = z.infer<typeof moneyEntrySchema>
 export type ScheduleEntryInput = z.infer<typeof scheduleEntrySchema>
 export type PlanEntryInput = z.infer<typeof planEntrySchema>
 export type PostEntryInput = z.infer<typeof postEntrySchema>
+export type SocialAccountInput = z.infer<typeof socialAccountSchema>

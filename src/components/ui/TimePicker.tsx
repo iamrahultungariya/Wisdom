@@ -17,13 +17,21 @@ const POPOVER_WIDTH = 248
 const DIAL_CENTER = 104
 const DIAL_RADIUS = 78
 
-function parse24h(value: string): { hour24: number; minute: number } {
-  const [hStr, mStr] = (value || '09:00').split(':')
+function parse24h(value: string): {
+  hour24: number
+  minute: number
+  rawMinuteStr: string
+} {
+  const parts = (value || '09:00').split(':')
+  const hStr = parts[0] ?? '09'
+  const mStr = parts[1] ?? '00'
   const h = Number(hStr)
-  const m = Number(mStr)
+  const cleanMStr = mStr.replace(/\D/g, '').slice(0, 2)
+  const m = cleanMStr.length > 0 ? Number(cleanMStr) : 0
   return {
     hour24: Number.isFinite(h) ? Math.min(23, Math.max(0, h)) : 9,
     minute: Number.isFinite(m) ? Math.min(59, Math.max(0, m)) : 0,
+    rawMinuteStr: cleanMStr,
   }
 }
 
@@ -32,14 +40,15 @@ function to24h(hour12: number, period: 'AM' | 'PM'): number {
   return hour12 === 12 ? 12 : hour12 + 12
 }
 
-function format12h(hour24: number, minute: number): string {
+function format12h(hour24: number, rawMinuteStr: string): string {
   const period = hour24 >= 12 ? 'PM' : 'AM'
   const h12 = hour24 % 12 === 0 ? 12 : hour24 % 12
-  return `${String(h12).padStart(2, '0')}:${String(minute).padStart(2, '0')} ${period}`
+  const minDisplay = rawMinuteStr.length === 0 ? '__' : rawMinuteStr
+  return `${String(h12).padStart(2, '0')}:${minDisplay} ${period}`
 }
 
-function format24hString(hour24: number, minute: number): string {
-  return `${String(hour24).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+function format24hString(hour24: number, minuteStr: string): string {
+  return `${String(hour24).padStart(2, '0')}:${minuteStr}`
 }
 
 export function TimePicker({
@@ -55,8 +64,9 @@ export function TimePicker({
   const [openUpward, setOpenUpward] = useState(false)
   const [alignRight, setAlignRight] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
+  const minuteInputRef = useRef<HTMLInputElement>(null)
 
-  const { hour24, minute } = parse24h(value)
+  const { hour24, minute, rawMinuteStr } = parse24h(value)
   const period: 'AM' | 'PM' = hour24 >= 12 ? 'PM' : 'AM'
   const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12
 
@@ -104,17 +114,27 @@ export function TimePicker({
   function handlePeriodChange(nextPeriod: 'AM' | 'PM') {
     if (nextPeriod === period) return
     const nextH24 = to24h(hour12, nextPeriod)
-    onChange(format24hString(nextH24, minute))
+    onChange(format24hString(nextH24, rawMinuteStr))
   }
 
   function handleHourSelect(h12: number) {
     const nextH24 = to24h(h12, period)
-    onChange(format24hString(nextH24, minute))
+    onChange(format24hString(nextH24, rawMinuteStr))
     setMode('minute')
+    setTimeout(() => minuteInputRef.current?.focus(), 0)
   }
 
   function handleMinuteSelect(min: number) {
-    onChange(format24hString(hour24, min))
+    onChange(format24hString(hour24, String(min).padStart(2, '0')))
+  }
+
+  function handleMinuteInputChange(raw: string) {
+    // Allow 0, 1, or 2 digits without auto-padding with 0; validate 2 digits on Save/Create
+    let digits = raw.replace(/\D/g, '').slice(0, 2)
+    if (digits.length === 2 && Number(digits) > 59) {
+      digits = '59'
+    }
+    onChange(format24hString(hour24, digits))
   }
 
   // Hand angle in degrees (0 deg = 12 o'clock)
@@ -140,7 +160,7 @@ export function TimePicker({
           heightClass,
         ].join(' ')}
       >
-        <span className="truncate">{format12h(hour24, minute)}</span>
+        <span className="truncate">{format12h(hour24, rawMinuteStr)}</span>
         <ScheduleIcon size={14} className="text-[#575754] shrink-0" />
       </button>
 
@@ -154,7 +174,7 @@ export function TimePicker({
             alignRight ? 'right-0' : 'left-0',
           ].join(' ')}
         >
-          {/* Digital Readout + AM/PM Toggle */}
+          {/* Digital Readout + Manual Minute Input + AM/PM Toggle */}
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#DADDD8]">
             <div className="flex items-center gap-0.5 tabular-nums">
               <button
@@ -170,18 +190,24 @@ export function TimePicker({
                 {String(hour12).padStart(2, '0')}
               </button>
               <span className="text-base font-semibold text-[#575754]">:</span>
-              <button
-                type="button"
+              <input
+                ref={minuteInputRef}
+                type="text"
+                inputMode="numeric"
+                maxLength={2}
+                aria-label="Minutes (2 digits)"
+                placeholder="--"
+                value={rawMinuteStr}
+                onFocus={() => setMode('minute')}
                 onClick={() => setMode('minute')}
+                onChange={(e) => handleMinuteInputChange(e.target.value)}
                 className={[
-                  'px-2 py-1 rounded-[6px] text-lg font-semibold leading-none transition-colors duration-100 cursor-pointer',
+                  'w-10 px-1.5 py-1 rounded-[6px] text-lg font-semibold leading-none text-center tabular-nums transition-colors duration-100 focus:outline-none',
                   mode === 'minute'
-                    ? 'bg-[#1C1C1C] text-[#FAFAFF]'
-                    : 'bg-[#EEF0F2] text-[#1C1C1C] hover:bg-[#ECEBE4]',
+                    ? 'bg-[#1C1C1C] text-[#FAFAFF] placeholder:text-[#FAFAFF]/50'
+                    : 'bg-[#EEF0F2] text-[#1C1C1C] hover:bg-[#ECEBE4] placeholder:text-[#575754]/50',
                 ].join(' ')}
-              >
-                {String(minute).padStart(2, '0')}
-              </button>
+              />
             </div>
 
             <div className="inline-flex rounded-[6px] border border-[#DADDD8] bg-[#EEF0F2] p-0.5">
@@ -256,7 +282,8 @@ export function TimePicker({
                     const rad = ((idx * 30 - 90) * Math.PI) / 180
                     const x = DIAL_CENTER + Math.cos(rad) * DIAL_RADIUS
                     const y = DIAL_CENTER + Math.sin(rad) * DIAL_RADIUS
-                    const active = m === minute
+                    const active =
+                      rawMinuteStr.length === 2 && m === minute
 
                     return (
                       <button
@@ -280,7 +307,7 @@ export function TimePicker({
 
           <div className="pt-2 border-t border-[#DADDD8] flex items-center justify-between">
             <span className="text-[11px] text-[#575754]">
-              {mode === 'hour' ? 'Select hour' : 'Select minute'}
+              {mode === 'hour' ? 'Select hour' : 'Tap dial or type mins'}
             </span>
             <button
               type="button"
