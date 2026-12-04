@@ -2,7 +2,11 @@ import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { CheckIcon } from '../../components/icons/Icons'
 import { Button } from '../../components/ui/Button'
-import { getAuthRedirectUrl, getSupabaseClient } from '../../lib/supabase'
+import {
+  getAuthRedirectUrl,
+  getSupabaseClient,
+  isSupabaseConfigured,
+} from '../../lib/supabase'
 import type { VerificationState } from './useAuth'
 
 type AuthMode = 'signin' | 'signup' | 'forgot'
@@ -157,6 +161,20 @@ export function AuthPage({
       </header>
 
       <main className="max-w-md w-full mx-auto my-auto py-8">
+        {!isSupabaseConfigured() && (
+          <div
+            role="alert"
+            className="mb-4 rounded-[12px] border border-[#B45309]/30 bg-[#B45309]/8 p-4 text-xs text-[#1C1C1C]"
+          >
+            <p className="font-semibold">Supabase environment variables missing</p>
+            <p className="mt-1 text-[#575754] leading-[1.5]">
+              Add <code className="font-mono">VITE_SUPABASE_URL</code> and{' '}
+              <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> in
+              Vercel Project Settings → Environment Variables, then redeploy.
+            </p>
+          </div>
+        )}
+
         {/* Verification status banners */}
         {verification.status === 'verifying' && (
           <div className="mb-4 rounded-[12px] border border-[#DADDD8] bg-[#EEF0F2] p-4 text-xs text-[#575754]">

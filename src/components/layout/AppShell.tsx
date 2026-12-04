@@ -6,23 +6,22 @@ import { useAppStore } from '../../store/useAppStore'
 import type { AppModule } from '../../types/domain'
 import {
   CalendarIcon,
-  LogOutIcon,
   MoneyIcon,
   PostsIcon,
   RefreshIcon,
   ScheduleIcon,
+  UserIcon,
 } from '../icons/Icons'
 
 interface AppShellProps {
   children: ReactNode
   syncStatus: SyncStatus
   user: User | null
-  onSignOut: () => Promise<void>
   onOpenSignIn: () => void
 }
 
 const NAV_ITEMS: Array<{
-  id: AppModule
+  id: Exclude<AppModule, 'profile'>
   label: string
   Icon: typeof ScheduleIcon
 }> = [
@@ -32,17 +31,18 @@ const NAV_ITEMS: Array<{
   { id: 'money', label: 'Money', Icon: MoneyIcon },
 ]
 
-function SyncPill({
+function HeaderActions({
   syncStatus,
   user,
-  onSignOut,
   onOpenSignIn,
 }: {
   syncStatus: SyncStatus
   user: User | null
-  onSignOut: () => Promise<void>
   onOpenSignIn: () => void
 }) {
+  const activeModule = useAppStore((s) => s.activeModule)
+  const setActiveModule = useAppStore((s) => s.setActiveModule)
+
   async function handleManualSync() {
     const res = await syncWithSupabase()
     if (res.state === 'synced') {
@@ -52,25 +52,40 @@ function SyncPill({
     }
   }
 
-  if (syncStatus.state === 'local_only') {
-    return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#575754] bg-[#EEF0F2] border border-[#DADDD8] rounded-[6px] shrink-0">
-        <span className="h-1.5 w-1.5 rounded-full bg-[#575754]" />
-        Local-only
-      </span>
-    )
-  }
+  const profileActive = activeModule === 'profile'
+  const displayName =
+    typeof user?.user_metadata?.full_name === 'string' &&
+    user.user_metadata.full_name.trim()
+      ? user.user_metadata.full_name.trim()
+      : user?.email?.split('@')[0] ?? 'Profile'
+  const initials = displayName.slice(0, 2).toUpperCase()
 
-  if (!user || syncStatus.state === 'signed_out') {
+  if (!user) {
     return (
-      <button
-        type="button"
-        onClick={onOpenSignIn}
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#1C1C1C] bg-[#EEF0F2] hover:bg-[#ECEBE4] border border-[#DADDD8] rounded-[6px] shrink-0 transition-colors cursor-pointer"
-      >
-        <span className="h-1.5 w-1.5 rounded-full bg-[#B45309]" />
-        Sign in to sync
-      </button>
+      <div className="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          onClick={onOpenSignIn}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#FAFAFF] bg-[#1C1C1C] hover:bg-[#1C1C1C]/90 rounded-[6px] transition-colors cursor-pointer"
+        >
+          Sign In / Sign Up
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveModule('profile')}
+          title="Profile & Local Cache"
+          aria-label="Profile"
+          className={[
+            'h-8 w-8 inline-flex items-center justify-center rounded-[6px] border transition-colors cursor-pointer',
+            profileActive
+              ? 'bg-[#1C1C1C] text-[#FAFAFF] border-[#1C1C1C]'
+              : 'bg-[#EEF0F2] text-[#575754] hover:text-[#1C1C1C] border-[#DADDD8] hover:bg-[#ECEBE4]',
+          ].join(' ')}
+        >
+          <UserIcon size={14} />
+        </button>
+      </div>
     )
   }
 
@@ -81,7 +96,9 @@ function SyncPill({
         ? 'bg-[#1D4ED8] animate-pulse'
         : syncStatus.state === 'offline'
           ? 'bg-[#B45309]'
-          : 'bg-[#BE123C]'
+          : syncStatus.state === 'error'
+            ? 'bg-[#BE123C]'
+            : 'bg-[#15803D]'
 
   const label =
     syncStatus.state === 'synced'
@@ -90,7 +107,9 @@ function SyncPill({
         ? 'Syncing'
         : syncStatus.state === 'offline'
           ? 'Offline'
-          : 'Sync error'
+          : syncStatus.state === 'error'
+            ? 'Sync error'
+            : 'Synced'
 
   const titleText =
     syncStatus.state === 'synced'
@@ -105,10 +124,10 @@ function SyncPill({
         type="button"
         onClick={() => void handleManualSync()}
         title={titleText}
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#575754] hover:text-[#1C1C1C] bg-[#EEF0F2] hover:bg-[#ECEBE4] border border-[#DADDD8] rounded-[6px] transition-colors cursor-pointer"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-[#575754] hover:text-[#1C1C1C] bg-[#EEF0F2] hover:bg-[#ECEBE4] border border-[#DADDD8] rounded-[6px] transition-colors cursor-pointer"
       >
         <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} />
-        <span>{label}</span>
+        <span className="hidden xs:inline sm:inline">{label}</span>
         <RefreshIcon
           size={11}
           className={syncStatus.state === 'syncing' ? 'animate-spin' : ''}
@@ -117,12 +136,29 @@ function SyncPill({
 
       <button
         type="button"
-        onClick={() => void onSignOut()}
-        title={`Sign out (${user.email ?? 'account'})`}
-        aria-label="Sign out"
-        className="h-7 w-7 inline-flex items-center justify-center rounded-[6px] text-[#575754] hover:text-[#1C1C1C] bg-[#EEF0F2] hover:bg-[#ECEBE4] border border-[#DADDD8] transition-colors cursor-pointer"
+        onClick={() => setActiveModule('profile')}
+        title={`Profile (${user.email ?? 'account'})`}
+        aria-label="Open Profile"
+        className={[
+          'inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 text-xs font-medium rounded-[6px] border transition-colors cursor-pointer',
+          profileActive
+            ? 'bg-[#1C1C1C] text-[#FAFAFF] border-[#1C1C1C]'
+            : 'bg-[#EEF0F2] text-[#1C1C1C] border-[#DADDD8] hover:bg-[#ECEBE4]',
+        ].join(' ')}
       >
-        <LogOutIcon size={12} />
+        <span
+          className={[
+            'h-5 w-5 rounded-[4px] text-[10px] font-semibold inline-flex items-center justify-center',
+            profileActive
+              ? 'bg-[#FAFAFF] text-[#1C1C1C]'
+              : 'bg-[#1C1C1C] text-[#FAFAFF]',
+          ].join(' ')}
+        >
+          {initials}
+        </span>
+        <span className="hidden sm:inline max-w-[96px] truncate">
+          {displayName}
+        </span>
       </button>
     </div>
   )
@@ -132,7 +168,6 @@ export function AppShell({
   children,
   syncStatus,
   user,
-  onSignOut,
   onOpenSignIn,
 }: AppShellProps) {
   const activeModule = useAppStore((s) => s.activeModule)
@@ -143,12 +178,16 @@ export function AppShell({
       <header className="sticky top-0 z-30 border-b border-[#DADDD8] bg-[#FAFAFF]">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
           <div className="flex items-center gap-4 sm:gap-6 min-w-0">
-            <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveModule('money')}
+              className="flex items-center gap-2 shrink-0 cursor-pointer"
+            >
               <span className="h-2 w-2 rounded-full bg-[#1C1C1C]" />
               <span className="text-sm font-semibold tracking-[-0.02em] text-[#1C1C1C]">
                 Wisdom
               </span>
-            </div>
+            </button>
 
             <nav
               aria-label="Primary modules"
@@ -176,10 +215,9 @@ export function AppShell({
             </nav>
           </div>
 
-          <SyncPill
+          <HeaderActions
             syncStatus={syncStatus}
             user={user}
-            onSignOut={onSignOut}
             onOpenSignIn={onOpenSignIn}
           />
         </div>

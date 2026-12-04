@@ -28,6 +28,7 @@ export function useAuth() {
     if (!configured) return true
     return localStorage.getItem(LOCAL_MODE_KEY) === '1'
   })
+  const [authRequested, setAuthRequested] = useState(false)
   const [verification, setVerification] = useState<VerificationState>({
     status: 'idle',
   })
@@ -160,11 +161,13 @@ export function useAuth() {
   const enableLocalOnlyMode = useCallback(() => {
     localStorage.setItem(LOCAL_MODE_KEY, '1')
     setLocalOnlyBypass(true)
+    setAuthRequested(false)
   }, [])
 
   const exitLocalOnlyMode = useCallback(() => {
     localStorage.removeItem(LOCAL_MODE_KEY)
     setLocalOnlyBypass(false)
+    setAuthRequested(true)
   }, [])
 
   const signOut = useCallback(async () => {
@@ -189,6 +192,7 @@ export function useAuth() {
     user,
     syncStatus,
     localOnlyBypass,
+    authRequested,
     verification,
     enableLocalOnlyMode,
     exitLocalOnlyMode,

@@ -1,4 +1,4 @@
-export type AppModule = 'schedule' | 'calendar' | 'posts' | 'money'
+export type AppModule = 'schedule' | 'calendar' | 'posts' | 'money' | 'profile'
 
 export type EntryKind = 'money' | 'schedule' | 'plan' | 'post'
 

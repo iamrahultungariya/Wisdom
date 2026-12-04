@@ -8,6 +8,7 @@ import { useAuth } from './features/auth/useAuth'
 import { CalendarView } from './features/calendar/CalendarView'
 import { MoneyView } from './features/money/MoneyView'
 import { PostsView } from './features/posts/PostsView'
+import { ProfileView } from './features/profile/ProfileView'
 import { ScheduleView } from './features/schedule/ScheduleView'
 import { useAppStore } from './store/useAppStore'
 
@@ -22,7 +23,19 @@ const queryClient = new QueryClient({
   },
 })
 
-function ActiveWorkspace() {
+function ActiveWorkspace({
+  user,
+  configured,
+  syncStatus,
+  onOpenSignIn,
+  onSignOut,
+}: {
+  user: ReturnType<typeof useAuth>['user']
+  configured: boolean
+  syncStatus: ReturnType<typeof useAuth>['syncStatus']
+  onOpenSignIn: () => void
+  onSignOut: () => Promise<void>
+}) {
   const activeModule = useAppStore((s) => s.activeModule)
 
   switch (activeModule) {
@@ -34,6 +47,16 @@ function ActiveWorkspace() {
       return <PostsView />
     case 'money':
       return <MoneyView />
+    case 'profile':
+      return (
+        <ProfileView
+          user={user}
+          configured={configured}
+          syncStatus={syncStatus}
+          onOpenSignIn={onOpenSignIn}
+          onSignOut={onSignOut}
+        />
+      )
   }
 }
 
@@ -44,6 +67,7 @@ export function App() {
     user,
     syncStatus,
     localOnlyBypass,
+    authRequested,
     verification,
     enableLocalOnlyMode,
     exitLocalOnlyMode,
@@ -51,7 +75,8 @@ export function App() {
     clearVerification,
   } = useAuth()
 
-  const showAuthPage = configured && !loading && !user && !localOnlyBypass
+  const showAuthPage =
+    authRequested || (configured && !loading && !user && !localOnlyBypass)
 
   return (
     <ErrorBoundary>
@@ -75,10 +100,15 @@ export function App() {
               <AppShell
                 syncStatus={syncStatus}
                 user={user}
-                onSignOut={signOut}
                 onOpenSignIn={exitLocalOnlyMode}
               >
-                <ActiveWorkspace />
+                <ActiveWorkspace
+                  user={user}
+                  configured={configured}
+                  syncStatus={syncStatus}
+                  onOpenSignIn={exitLocalOnlyMode}
+                  onSignOut={signOut}
+                />
               </AppShell>
             )}
             <Toaster
