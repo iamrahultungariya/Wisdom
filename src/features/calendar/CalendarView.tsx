@@ -25,6 +25,7 @@ import { Button } from '../../components/ui/Button'
 import { ConfirmDeleteDialog } from '../../components/ui/ConfirmDeleteDialog'
 import { DatePicker } from '../../components/ui/DatePicker'
 import { Dialog } from '../../components/ui/Dialog'
+import { RowActionMenu } from '../../components/ui/RowActionMenu'
 import { Select } from '../../components/ui/Select'
 import { db } from '../../db/dexie'
 import { formatPaise, parseRupeesToPaise } from '../../lib/money'
@@ -90,6 +91,7 @@ export function CalendarView() {
   const [modalOpen, setModalOpen] = useState(false)
   const [editingPlan, setEditingPlan] = useState<CalendarPlan | null>(null)
   const [deletingPlan, setDeletingPlan] = useState<CalendarPlan | null>(null)
+  const [expandedPlanId, setExpandedPlanId] = useState<string | null>(null)
 
   const rawState = useLiveQuery<CalendarQueryState>(async () => {
     try {
@@ -393,9 +395,9 @@ export function CalendarView() {
       {/* Selected Day Cross-Linked Detail Panel */}
       <section
         aria-label="Selected day details"
-        className="rounded-[12px] border border-[#DADDD8] bg-[#FAFAFF] overflow-hidden surface-specular"
+        className="rounded-[12px] border border-[#DADDD8] bg-[#FAFAFF] surface-specular"
       >
-        <div className="px-4 py-3.5 bg-[#EEF0F2] border-b border-[#DADDD8] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-4 py-3.5 bg-[#EEF0F2] border-b border-[#DADDD8] rounded-t-[12px] flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs font-medium text-[#575754]">Selected Date</p>
             <h3 className="text-sm font-semibold text-[#1C1C1C] tabular-nums">
@@ -438,109 +440,139 @@ export function CalendarView() {
           </div>
         ) : (
           <div className="divide-y divide-[#DADDD8]">
-            {selectedDayData.plans.map((plan) => (
-              <div
-                key={plan.id}
-                className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={plan.completed}
-                    aria-label={`Toggle "${plan.title}"`}
-                    onClick={() => void togglePlan(plan)}
-                    className={[
-                      'h-5 w-5 rounded-[6px] border flex items-center justify-center transition-colors duration-100 cursor-pointer shrink-0',
-                      plan.completed
-                        ? 'bg-[#15803D] border-[#15803D] text-[#FAFAFF]'
-                        : 'bg-[#EEF0F2] border-[#DADDD8] hover:border-[#1C1C1C]',
-                    ].join(' ')}
-                  >
-                    {plan.completed && <CheckIcon size={12} />}
-                  </button>
+            {selectedDayData.plans.map((plan) => {
+              const isExpanded = expandedPlanId === plan.id
+              const canSettle = Boolean(
+                plan.kind === 'expected_payment' &&
+                  plan.expectedAmountInPaise &&
+                  !plan.completed,
+              )
 
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <p
+              return (
+                <div
+                  key={plan.id}
+                  onClick={() =>
+                    setExpandedPlanId((prev) =>
+                      prev === plan.id ? null : plan.id,
+                    )
+                  }
+                  className="px-4 py-3.5 hover:bg-[#EEF0F2]/60 transition-colors duration-100 cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={plan.completed}
+                        aria-label={`Toggle "${plan.title}"`}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          void togglePlan(plan)
+                        }}
                         className={[
-                          'text-sm font-medium truncate',
+                          'h-5 w-5 rounded-[6px] border flex items-center justify-center transition-colors duration-100 cursor-pointer shrink-0',
                           plan.completed
-                            ? 'line-through text-[#575754]'
-                            : 'text-[#1C1C1C]',
+                            ? 'bg-[#15803D] border-[#15803D] text-[#FAFAFF]'
+                            : 'bg-[#EEF0F2] border-[#DADDD8] hover:border-[#1C1C1C]',
                         ].join(' ')}
                       >
-                        {plan.title}
-                      </p>
-                      <Badge
-                        tone={
-                          plan.kind === 'expected_payment'
-                            ? 'credit'
-                            : plan.kind === 'milestone'
-                              ? 'warning'
-                              : 'accent'
-                        }
-                      >
-                        {plan.kind.replace('_', ' ')}
-                      </Badge>
+                        {plan.completed && <CheckIcon size={12} />}
+                      </button>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <p
+                            className={[
+                              'text-sm font-medium truncate',
+                              plan.completed
+                                ? 'line-through text-[#575754]'
+                                : 'text-[#1C1C1C]',
+                            ].join(' ')}
+                          >
+                            {plan.title}
+                          </p>
+                          <Badge
+                            tone={
+                              plan.kind === 'expected_payment'
+                                ? 'credit'
+                                : plan.kind === 'milestone'
+                                  ? 'warning'
+                                  : 'accent'
+                            }
+                          >
+                            {plan.kind.replace('_', ' ')}
+                          </Badge>
+                        </div>
+                      </div>
                     </div>
-                    {plan.notes && (
-                      <p className="mt-0.5 text-xs text-[#575754] truncate">
-                        {plan.notes}
-                      </p>
-                    )}
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {plan.kind === 'expected_payment' &&
+                        plan.expectedAmountInPaise && (
+                          <span
+                            className={[
+                              'text-xs font-semibold tabular-nums',
+                              plan.expectedType === 'debit'
+                                ? 'text-[#BE123C]'
+                                : 'text-[#15803D]',
+                            ].join(' ')}
+                          >
+                            {formatPaise(plan.expectedAmountInPaise, {
+                              sign: plan.expectedType ?? 'credit',
+                            })}
+                          </span>
+                        )}
+
+                      <RowActionMenu
+                        ariaLabel={`Actions for ${plan.title}`}
+                        items={[
+                          ...(canSettle
+                            ? [
+                                {
+                                  label: 'Settle to Ledger',
+                                  icon: <CheckIcon size={14} />,
+                                  onClick: () =>
+                                    void settleExpectedPayment(plan),
+                                },
+                              ]
+                            : []),
+                          {
+                            label: 'Edit',
+                            icon: <EditIcon size={14} />,
+                            onClick: () => openEditModal(plan),
+                          },
+                          {
+                            label: 'Delete',
+                            icon: <TrashIcon size={14} />,
+                            tone: 'danger' as const,
+                            onClick: () => setDeletingPlan(plan),
+                          },
+                        ]}
+                      />
+                    </div>
                   </div>
+
+                  {isExpanded && (
+                    <div className="mt-2.5 pl-8 space-y-1.5 text-xs text-[#575754]">
+                      <div className="flex flex-wrap items-center gap-2 tabular-nums">
+                        <span className="font-medium text-[#1C1C1C]">
+                          {format(parseISO(plan.date), 'dd MMM yyyy')}
+                        </span>
+                        <span className="text-[#DADDD8]">·</span>
+                        <span className="capitalize">
+                          {plan.kind.replace('_', ' ')}
+                        </span>
+                      </div>
+                      {plan.notes && (
+                        <p className="text-xs text-[#575754] leading-[1.5]">
+                          {plan.notes}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
-
-                <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                  {plan.kind === 'expected_payment' &&
-                    plan.expectedAmountInPaise && (
-                      <span
-                        className={[
-                          'text-xs font-semibold tabular-nums',
-                          plan.expectedType === 'debit'
-                            ? 'text-[#BE123C]'
-                            : 'text-[#15803D]',
-                        ].join(' ')}
-                      >
-                        {formatPaise(plan.expectedAmountInPaise, {
-                          sign: plan.expectedType ?? 'credit',
-                        })}
-                      </span>
-                    )}
-
-                  {plan.kind === 'expected_payment' &&
-                    plan.expectedAmountInPaise &&
-                    !plan.completed && (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => void settleExpectedPayment(plan)}
-                      >
-                        Settle to Ledger
-                      </Button>
-                    )}
-
-                  <button
-                    type="button"
-                    onClick={() => openEditModal(plan)}
-                    aria-label={`Edit ${plan.title}`}
-                    className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] text-[#575754] hover:text-[#1C1C1C] hover:bg-[#ECEBE4] transition-colors duration-100 cursor-pointer"
-                  >
-                    <EditIcon size={14} />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setDeletingPlan(plan)}
-                    aria-label={`Delete ${plan.title}`}
-                    className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] text-[#575754] hover:text-[#BE123C] hover:bg-[#BE123C]/10 transition-colors duration-100 cursor-pointer"
-                  >
-                    <TrashIcon size={15} />
-                  </button>
-                </div>
-              </div>
-            ))}
+              )
+            })}
 
             {selectedDayData.posts.map((post) => (
               <div

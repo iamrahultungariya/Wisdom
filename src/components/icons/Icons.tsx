@@ -217,3 +217,13 @@ export function UserIcon({ size = 15, ...props }: IconProps) {
     </svg>
   )
 }
+
+export function MoreVerticalIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <circle cx="12" cy="5.5" r="1" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="18.5" r="1" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}

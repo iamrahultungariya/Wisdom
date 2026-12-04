@@ -14,6 +14,7 @@ import { Button } from '../../components/ui/Button'
 import { ConfirmDeleteDialog } from '../../components/ui/ConfirmDeleteDialog'
 import { DatePicker } from '../../components/ui/DatePicker'
 import { Dialog } from '../../components/ui/Dialog'
+import { RowActionMenu } from '../../components/ui/RowActionMenu'
 import { TimePicker } from '../../components/ui/TimePicker'
 import { db } from '../../db/dexie'
 import { scheduleEntrySchema } from '../../lib/schemas'
@@ -76,6 +77,7 @@ export function ScheduleView() {
   const [modalOpen, setModalOpen] = useState(false)
   const [editingBlock, setEditingBlock] = useState<ScheduleBlock | null>(null)
   const [deletingBlock, setDeletingBlock] = useState<ScheduleBlock | null>(null)
+  const [expandedBlockId, setExpandedBlockId] = useState<string | null>(null)
 
   const rawState = useLiveQuery<ScheduleQueryState>(async () => {
     try {
@@ -326,81 +328,100 @@ export function ScheduleView() {
       )}
 
       {state.status === 'ready' && sortedBlocks.length > 0 && (
-        <div className="rounded-[12px] border border-[#DADDD8] bg-[#FAFAFF] divide-y divide-[#DADDD8] overflow-hidden surface-specular">
-          {sortedBlocks.map((block) => (
-            <div
-              key={block.id}
-              className="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#EEF0F2]/60 transition-colors duration-100"
-            >
-              <div className="flex items-center gap-3 min-w-0 flex-1">
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={block.completed}
-                  aria-label={`Mark "${block.title}" as ${
-                    block.completed ? 'incomplete' : 'complete'
-                  }`}
-                  onClick={() => void toggleBlock(block)}
-                  className={[
-                    'h-5 w-5 rounded-[6px] border flex items-center justify-center transition-colors duration-100 cursor-pointer shrink-0',
-                    block.completed
-                      ? 'bg-[#15803D] border-[#15803D] text-[#FAFAFF]'
-                      : 'bg-[#EEF0F2] border-[#DADDD8] hover:border-[#1C1C1C]',
-                  ].join(' ')}
-                >
-                  {block.completed && <CheckIcon size={12} />}
-                </button>
+        <div className="rounded-[12px] border border-[#DADDD8] bg-[#FAFAFF] divide-y divide-[#DADDD8] surface-specular">
+          {sortedBlocks.map((block) => {
+            const isExpanded = expandedBlockId === block.id
+            return (
+              <div
+                key={block.id}
+                onClick={() =>
+                  setExpandedBlockId((prev) =>
+                    prev === block.id ? null : block.id,
+                  )
+                }
+                className="px-4 py-3.5 hover:bg-[#EEF0F2]/60 transition-colors duration-100 cursor-pointer first:rounded-t-[12px] last:rounded-b-[12px]"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={block.completed}
+                      aria-label={`Mark "${block.title}" as ${
+                        block.completed ? 'incomplete' : 'complete'
+                      }`}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        void toggleBlock(block)
+                      }}
+                      className={[
+                        'h-5 w-5 rounded-[6px] border flex items-center justify-center transition-colors duration-100 cursor-pointer shrink-0',
+                        block.completed
+                          ? 'bg-[#15803D] border-[#15803D] text-[#FAFAFF]'
+                          : 'bg-[#EEF0F2] border-[#DADDD8] hover:border-[#1C1C1C]',
+                      ].join(' ')}
+                    >
+                      {block.completed && <CheckIcon size={12} />}
+                    </button>
 
-                <div className="text-xs font-medium text-[#575754] tabular-nums shrink-0 w-24 sm:w-28">
-                  {block.durationMinutes != null
-                    ? `${block.startTime} – ${computeEndTime(block.startTime, block.durationMinutes)}`
-                    : block.startTime}
+                    <div className="min-w-0 flex-1">
+                      <p
+                        className={[
+                          'text-sm font-medium truncate',
+                          block.completed
+                            ? 'line-through text-[#575754]'
+                            : 'text-[#1C1C1C]',
+                        ].join(' ')}
+                      >
+                        {block.title}
+                      </p>
+                    </div>
+                  </div>
+
+                  <RowActionMenu
+                    ariaLabel={`Actions for ${block.title}`}
+                    items={[
+                      {
+                        label: 'Edit',
+                        icon: <EditIcon size={14} />,
+                        onClick: () => openEditModal(block),
+                      },
+                      {
+                        label: 'Delete',
+                        icon: <TrashIcon size={14} />,
+                        tone: 'danger',
+                        onClick: () => setDeletingBlock(block),
+                      },
+                    ]}
+                  />
                 </div>
 
-                <div className="min-w-0 flex-1">
-                  <p
-                    className={[
-                      'text-sm font-medium truncate',
-                      block.completed
-                        ? 'line-through text-[#575754]'
-                        : 'text-[#1C1C1C]',
-                    ].join(' ')}
-                  >
-                    {block.title}
-                  </p>
-                  {block.notes && (
-                    <p className="mt-0.5 text-xs text-[#575754] truncate">
-                      {block.notes}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                {block.durationMinutes != null && (
-                  <Badge tone="neutral" className="tabular-nums mr-1">
-                    {formatDuration(block.durationMinutes)}
-                  </Badge>
+                {isExpanded && (
+                  <div className="mt-2.5 pl-8 space-y-1.5 text-xs text-[#575754]">
+                    <div className="flex flex-wrap items-center gap-2 tabular-nums">
+                      <span className="font-medium text-[#1C1C1C]">
+                        {block.durationMinutes != null
+                          ? `${block.startTime} – ${computeEndTime(block.startTime, block.durationMinutes)}`
+                          : block.startTime}
+                      </span>
+                      {block.durationMinutes != null && (
+                        <Badge tone="neutral" className="tabular-nums">
+                          {formatDuration(block.durationMinutes)}
+                        </Badge>
+                      )}
+                      <span className="text-[#DADDD8]">·</span>
+                      <span>{formatDisplayDate(block.date)}</span>
+                    </div>
+                    {block.notes && (
+                      <p className="text-xs text-[#575754] leading-[1.5]">
+                        {block.notes}
+                      </p>
+                    )}
+                  </div>
                 )}
-                <button
-                  type="button"
-                  onClick={() => openEditModal(block)}
-                  aria-label={`Edit ${block.title}`}
-                  className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] text-[#575754] hover:text-[#1C1C1C] hover:bg-[#ECEBE4] transition-colors duration-100 cursor-pointer"
-                >
-                  <EditIcon size={14} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDeletingBlock(block)}
-                  aria-label={`Delete ${block.title}`}
-                  className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] text-[#575754] hover:text-[#BE123C] hover:bg-[#BE123C]/10 transition-colors duration-100 cursor-pointer"
-                >
-                  <TrashIcon size={15} />
-                </button>
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
 

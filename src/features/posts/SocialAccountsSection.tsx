@@ -284,8 +284,8 @@ function SocialAccountCard({
       </div>
 
       {/* Profile Header + Overlapping Avatar */}
-      <div className="px-4 pb-4 flex-1 flex flex-col">
-        <div className="flex items-end justify-between gap-3 -mt-7 mb-2.5">
+      <div className="relative z-10 px-4 pb-4 flex-1 flex flex-col">
+        <div className="relative z-10 flex items-end justify-between gap-3 -mt-7 mb-2.5">
           <div className="h-14 w-14 rounded-[12px] border-2 border-[#FAFAFF] bg-[#EEF0F2] overflow-hidden shrink-0 shadow-sm flex items-center justify-center">
             {account.avatarUrl && !avatarFailed ? (
               <img

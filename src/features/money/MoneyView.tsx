@@ -13,6 +13,7 @@ import { Button } from '../../components/ui/Button'
 import { ConfirmDeleteDialog } from '../../components/ui/ConfirmDeleteDialog'
 import { DatePicker } from '../../components/ui/DatePicker'
 import { Dialog } from '../../components/ui/Dialog'
+import { RowActionMenu } from '../../components/ui/RowActionMenu'
 import { Select } from '../../components/ui/Select'
 import { db } from '../../db/dexie'
 import { formatPaise, parseRupeesToPaise } from '../../lib/money'
@@ -281,13 +282,13 @@ export function MoneyView() {
       )}
 
       {status === 'ready' && rows.length > 0 && (
-        <div className="rounded-[12px] border border-[#DADDD8] bg-[#FAFAFF] divide-y divide-[#DADDD8] overflow-hidden surface-specular">
+        <div className="rounded-[12px] border border-[#DADDD8] bg-[#FAFAFF] divide-y divide-[#DADDD8] surface-specular">
           {rows.map((tx) => {
             const isCredit = tx.type === 'credit'
             return (
               <div
                 key={tx.id}
-                className="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#EEF0F2]/60 transition-colors duration-100"
+                className="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#EEF0F2]/60 transition-colors duration-100 first:rounded-t-[12px] last:rounded-b-[12px]"
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div
@@ -342,23 +343,44 @@ export function MoneyView() {
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => openEditModal(tx)}
-                    aria-label={`Edit ${tx.note}`}
-                    className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] text-[#575754] hover:text-[#1C1C1C] hover:bg-[#ECEBE4] transition-colors duration-100 cursor-pointer"
-                  >
-                    <EditIcon size={14} />
-                  </button>
+                  <div className="sm:hidden">
+                    <RowActionMenu
+                      ariaLabel={`Actions for ${tx.note}`}
+                      items={[
+                        {
+                          label: 'Edit',
+                          icon: <EditIcon size={14} />,
+                          onClick: () => openEditModal(tx),
+                        },
+                        {
+                          label: 'Delete',
+                          icon: <TrashIcon size={14} />,
+                          tone: 'danger',
+                          onClick: () => setDeletingTx(tx),
+                        },
+                      ]}
+                    />
+                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setDeletingTx(tx)}
-                    aria-label={`Delete ${tx.note}`}
-                    className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] text-[#575754] hover:text-[#BE123C] hover:bg-[#BE123C]/10 transition-colors duration-100 cursor-pointer"
-                  >
-                    <TrashIcon size={15} />
-                  </button>
+                  <div className="hidden sm:flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(tx)}
+                      aria-label={`Edit ${tx.note}`}
+                      className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] text-[#575754] hover:text-[#1C1C1C] hover:bg-[#ECEBE4] transition-colors duration-100 cursor-pointer"
+                    >
+                      <EditIcon size={14} />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setDeletingTx(tx)}
+                      aria-label={`Delete ${tx.note}`}
+                      className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] text-[#575754] hover:text-[#BE123C] hover:bg-[#BE123C]/10 transition-colors duration-100 cursor-pointer"
+                    >
+                      <TrashIcon size={15} />
+                    </button>
+                  </div>
                 </div>
               </div>
             )
