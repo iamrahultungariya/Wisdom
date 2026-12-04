@@ -228,6 +228,16 @@ export function MoreVerticalIcon({ size = 16, ...props }: IconProps) {
   )
 }
 
+export function MoreHorizontalIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <circle cx="5.5" cy="12" r="1.25" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none" />
+      <circle cx="18.5" cy="12" r="1.25" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
 export function FlameIcon({
   size = 16,
   filled = false,

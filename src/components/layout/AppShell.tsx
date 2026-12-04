@@ -1,12 +1,15 @@
 import type { User } from '@supabase/supabase-js'
-import type { ReactNode } from 'react'
+import { AnimatePresence, m } from 'framer-motion'
+import { useEffect, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { syncWithSupabase, type SyncStatus } from '../../db/sync'
+import { StreakCelebrationOverlay } from '../../features/schedule/StreakCelebrationOverlay'
 import { useAppStore } from '../../store/useAppStore'
 import type { AppModule } from '../../types/domain'
 import {
   CalendarIcon,
   MoneyIcon,
+  MoreHorizontalIcon,
   PostsIcon,
   RefreshIcon,
   ScheduleIcon,
@@ -31,6 +34,26 @@ const NAV_ITEMS: Array<{
   { id: 'posts', label: 'Posts', Icon: PostsIcon },
   { id: 'youtube', label: 'YouTube', Icon: YouTubeIcon },
   { id: 'money', label: 'Money', Icon: MoneyIcon },
+]
+
+const MOBILE_PRIMARY_NAV: Array<{
+  id: Exclude<AppModule, 'profile'>
+  label: string
+  Icon: typeof ScheduleIcon
+}> = [
+  { id: 'schedule', label: 'Schedule', Icon: ScheduleIcon },
+  { id: 'calendar', label: 'Calendar', Icon: CalendarIcon },
+  { id: 'money', label: 'Money', Icon: MoneyIcon },
+]
+
+const MOBILE_MORE_NAV: Array<{
+  id: AppModule
+  label: string
+  Icon: typeof ScheduleIcon
+}> = [
+  { id: 'posts', label: 'Posts', Icon: PostsIcon },
+  { id: 'youtube', label: 'YouTube', Icon: YouTubeIcon },
+  { id: 'profile', label: 'Profile', Icon: UserIcon },
 ]
 
 function HeaderActions({
@@ -174,6 +197,23 @@ export function AppShell({
 }: AppShellProps) {
   const activeModule = useAppStore((s) => s.activeModule)
   const setActiveModule = useAppStore((s) => s.setActiveModule)
+  const [moreOpen, setMoreOpen] = useState(false)
+
+  const isMoreActive = MOBILE_MORE_NAV.some((item) => item.id === activeModule)
+
+  useEffect(() => {
+    if (!moreOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMoreOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [moreOpen])
+
+  function handleMobileNavSelect(id: AppModule) {
+    setActiveModule(id)
+    setMoreOpen(false)
+  }
 
   return (
     <div className="min-h-screen bg-[#FAFAFF] text-[#1C1C1C] flex flex-col">
@@ -223,37 +263,105 @@ export function AppShell({
             onOpenSignIn={onOpenSignIn}
           />
         </div>
+      </header>
 
-        {/* Mobile navigation strip */}
-        <nav
-          aria-label="Mobile modules"
-          className="sm:hidden border-t border-[#DADDD8] bg-[#EEF0F2] px-3 py-1.5 flex items-center justify-between gap-1 overflow-x-auto"
-        >
-          {NAV_ITEMS.map(({ id, label, Icon }) => {
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 pb-24 sm:py-8">
+        {children}
+      </main>
+
+      {/* Mobile More Popover */}
+      <AnimatePresence>
+        {moreOpen && (
+          <>
+            <m.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              className="sm:hidden fixed inset-0 z-30 bg-[#1C1C1C]/15"
+              onClick={() => setMoreOpen(false)}
+              aria-hidden="true"
+            />
+            <m.div
+              initial={{ opacity: 0, y: 12, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.96 }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              role="menu"
+              aria-label="More navigation"
+              className="sm:hidden fixed bottom-[72px] right-3 z-40 w-44 p-1.5 rounded-[12px] border border-[#DADDD8] bg-[#FAFAFF] shadow-lg space-y-1"
+            >
+              {MOBILE_MORE_NAV.map(({ id, label, Icon }) => {
+                const isActive = activeModule === id
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleMobileNavSelect(id)}
+                    className={[
+                      'w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium rounded-[8px] transition-colors cursor-pointer',
+                      isActive
+                        ? 'bg-[#1C1C1C] text-[#FAFAFF]'
+                        : 'text-[#1C1C1C] hover:bg-[#EEF0F2]',
+                    ].join(' ')}
+                  >
+                    <Icon size={15} />
+                    <span>{label}</span>
+                  </button>
+                )
+              })}
+            </m.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Mobile Bottom Navigation Bar (3 items + More) */}
+      <nav
+        aria-label="Mobile navigation"
+        className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[#DADDD8] bg-[#FAFAFF]/95 backdrop-blur-xs px-2 py-1.5"
+      >
+        <div className="grid grid-cols-4 gap-1">
+          {MOBILE_PRIMARY_NAV.map(({ id, label, Icon }) => {
             const isActive = activeModule === id
             return (
               <button
                 key={id}
                 type="button"
-                onClick={() => setActiveModule(id)}
+                onClick={() => handleMobileNavSelect(id)}
                 className={[
-                  'flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-[6px] transition-colors duration-100 cursor-pointer whitespace-nowrap border',
+                  'flex flex-col items-center justify-center gap-1 py-1.5 rounded-[8px] text-[11px] font-medium transition-colors cursor-pointer',
                   isActive
-                    ? 'bg-[#FAFAFF] text-[#1C1C1C] border-[#DADDD8] surface-specular'
-                    : 'text-[#575754] border-transparent hover:text-[#1C1C1C]',
+                    ? 'bg-[#EEF0F2] text-[#1C1C1C]'
+                    : 'text-[#575754] hover:text-[#1C1C1C]',
                 ].join(' ')}
               >
-                <Icon size={14} />
+                <Icon size={17} />
                 <span>{label}</span>
               </button>
             )
           })}
-        </nav>
-      </header>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
-        {children}
-      </main>
+          <button
+            type="button"
+            onClick={() => setMoreOpen((prev) => !prev)}
+            aria-expanded={moreOpen}
+            aria-haspopup="menu"
+            className={[
+              'flex flex-col items-center justify-center gap-1 py-1.5 rounded-[8px] text-[11px] font-medium transition-colors cursor-pointer',
+              moreOpen || isMoreActive
+                ? 'bg-[#EEF0F2] text-[#1C1C1C]'
+                : 'text-[#575754] hover:text-[#1C1C1C]',
+            ].join(' ')}
+          >
+            <MoreHorizontalIcon size={17} />
+            <span>More</span>
+          </button>
+        </div>
+      </nav>
+
+      {/* Full-app centered streak celebration */}
+      <StreakCelebrationOverlay />
     </div>
   )
 }
