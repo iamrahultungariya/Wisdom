@@ -20,6 +20,7 @@ import { db } from '../../db/dexie'
 import { scheduleEntrySchema } from '../../lib/schemas'
 import { useAppStore } from '../../store/useAppStore'
 import type { CalendarPlan, PostItem, ScheduleBlock } from '../../types/domain'
+import { StreakBadge } from './StreakBadge'
 
 type ScheduleQueryState =
   | { status: 'loading' }
@@ -202,6 +203,9 @@ export function ScheduleView() {
           />
         </div>
       </div>
+
+      {/* Daily Task Streak */}
+      <StreakBadge />
 
       {/* Hairline Summary Strip */}
       <section

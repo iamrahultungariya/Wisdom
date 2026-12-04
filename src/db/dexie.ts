@@ -5,6 +5,7 @@ import type {
   PostItem,
   ScheduleBlock,
   SocialAccount,
+  YouTubeScript,
 } from '../types/domain'
 
 export type SyncTableName =
@@ -13,6 +14,7 @@ export type SyncTableName =
   | 'calendar_plans'
   | 'social_accounts'
   | 'posts'
+  | 'youtube_scripts'
 
 export interface DeletedRecord {
   /** Composite key `${table}:${id}` */
@@ -28,6 +30,7 @@ class WisdomDatabase extends Dexie {
   calendarPlans!: EntityTable<CalendarPlan, 'id'>
   socialAccounts!: EntityTable<SocialAccount, 'id'>
   posts!: EntityTable<PostItem, 'id'>
+  youtubeScripts!: EntityTable<YouTubeScript, 'id'>
   deletedRecords!: EntityTable<DeletedRecord, 'key'>
 
   constructor() {
@@ -45,6 +48,17 @@ class WisdomDatabase extends Dexie {
       socialAccounts: 'id, platform, username, fetchedAt, updatedAt, createdAt',
       posts:
         'id, status, platform, scheduledDate, socialAccountId, updatedAt, createdAt',
+      deletedRecords: 'key, table, id, deletedAt',
+    })
+    this.version(3).stores({
+      transactions: 'id, date, type, account, category, createdAt, updatedAt',
+      scheduleBlocks: 'id, date, startTime, completed, createdAt, updatedAt',
+      calendarPlans: 'id, date, kind, completed, createdAt, updatedAt',
+      socialAccounts: 'id, platform, username, fetchedAt, updatedAt, createdAt',
+      posts:
+        'id, status, platform, scheduledDate, socialAccountId, updatedAt, createdAt',
+      youtubeScripts:
+        'id, status, scheduledDate, socialAccountId, updatedAt, createdAt',
       deletedRecords: 'key, table, id, deletedAt',
     })
   }

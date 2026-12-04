@@ -10,6 +10,7 @@ import { MoneyView } from './features/money/MoneyView'
 import { PostsView } from './features/posts/PostsView'
 import { ProfileView } from './features/profile/ProfileView'
 import { ScheduleView } from './features/schedule/ScheduleView'
+import { YouTubeView } from './features/youtube/YouTubeView'
 import { useAppStore } from './store/useAppStore'
 
 const queryClient = new QueryClient({
@@ -45,6 +46,8 @@ function ActiveWorkspace({
       return <CalendarView />
     case 'posts':
       return <PostsView />
+    case 'youtube':
+      return <YouTubeView />
     case 'money':
       return <MoneyView />
     case 'profile':

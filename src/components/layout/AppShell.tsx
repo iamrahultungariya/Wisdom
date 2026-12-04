@@ -11,6 +11,7 @@ import {
   RefreshIcon,
   ScheduleIcon,
   UserIcon,
+  YouTubeIcon,
 } from '../icons/Icons'
 
 interface AppShellProps {
@@ -28,6 +29,7 @@ const NAV_ITEMS: Array<{
   { id: 'schedule', label: 'Schedule', Icon: ScheduleIcon },
   { id: 'calendar', label: 'Calendar', Icon: CalendarIcon },
   { id: 'posts', label: 'Posts', Icon: PostsIcon },
+  { id: 'youtube', label: 'YouTube', Icon: YouTubeIcon },
   { id: 'money', label: 'Money', Icon: MoneyIcon },
 ]
 

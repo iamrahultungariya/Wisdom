@@ -59,8 +59,35 @@ export const socialAccountSchema = z.object({
   followersCount: z.string().trim().max(40).optional(),
 })
 
+export const youtubeTimestampSchema = z.object({
+  id: z.string().min(1),
+  time: z
+    .string()
+    .trim()
+    .regex(/^(\d{1,2}:)?[0-5]?\d:[0-5]\d$/, 'Use MM:SS or HH:MM:SS'),
+  label: z.string().trim().min(1, 'Chapter label required').max(120),
+})
+
+export const youtubeScriptSchema = z.object({
+  title: z.string().trim().min(1, 'Video title is required').max(100),
+  description: z.string().trim().max(5000),
+  script: z.string().trim().max(50000),
+  timestamps: z.array(youtubeTimestampSchema),
+  status: z.enum([
+    'idea',
+    'scripting',
+    'filming',
+    'editing',
+    'scheduled',
+    'published',
+  ]),
+  scheduledDate: z.string().regex(isoDateRegex).optional(),
+  socialAccountId: z.string().trim().min(1).optional(),
+})
+
 export type MoneyEntryInput = z.infer<typeof moneyEntrySchema>
 export type ScheduleEntryInput = z.infer<typeof scheduleEntrySchema>
 export type PlanEntryInput = z.infer<typeof planEntrySchema>
 export type PostEntryInput = z.infer<typeof postEntrySchema>
 export type SocialAccountInput = z.infer<typeof socialAccountSchema>
+export type YouTubeScriptInput = z.infer<typeof youtubeScriptSchema>

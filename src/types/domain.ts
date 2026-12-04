@@ -1,6 +1,12 @@
-export type AppModule = 'schedule' | 'calendar' | 'posts' | 'money' | 'profile'
+export type AppModule =
+  | 'schedule'
+  | 'calendar'
+  | 'posts'
+  | 'youtube'
+  | 'money'
+  | 'profile'
 
-export type EntryKind = 'money' | 'schedule' | 'plan' | 'post'
+export type EntryKind = 'money' | 'schedule' | 'plan' | 'post' | 'youtube'
 
 export type TransactionType = 'credit' | 'debit'
 
@@ -90,6 +96,36 @@ export interface PostItem {
   /** ISO date string YYYY-MM-DD when scheduled or published */
   scheduledDate?: string
   /** Optional linked creator social account */
+  socialAccountId?: string
+  createdAt: number
+  updatedAt: number
+}
+
+export type YouTubeScriptStatus =
+  | 'idea'
+  | 'scripting'
+  | 'filming'
+  | 'editing'
+  | 'scheduled'
+  | 'published'
+
+export interface YouTubeTimestamp {
+  id: string
+  /** Format MM:SS or HH:MM:SS, e.g. "00:00" */
+  time: string
+  label: string
+}
+
+export interface YouTubeScript {
+  id: string
+  title: string
+  description: string
+  script: string
+  timestamps: YouTubeTimestamp[]
+  status: YouTubeScriptStatus
+  /** ISO date string YYYY-MM-DD */
+  scheduledDate?: string
+  /** Optional linked YouTube SocialAccount */
   socialAccountId?: string
   createdAt: number
   updatedAt: number

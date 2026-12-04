@@ -227,3 +227,29 @@ export function MoreVerticalIcon({ size = 16, ...props }: IconProps) {
     </svg>
   )
 }
+
+export function FlameIcon({
+  size = 16,
+  filled = false,
+  ...props
+}: IconProps & { filled?: boolean }) {
+  return (
+    <svg
+      {...createIconProps(size, props)}
+      fill={filled ? 'currentColor' : 'none'}
+      fillOpacity={filled ? 0.16 : undefined}
+    >
+      <path d="M12.5 2.75c.3 2.55-1.15 4.2-2.45 5.4-1.1 1-1.95 2-1.95 3.65a3.9 3.9 0 0 0 7.8 0c0-2.1-1.2-3.95-1.95-5.05-.35 1.15-1.1 1.8-1.85 1.95.6-1.5.75-3.65.4-5.95z" />
+      <path d="M8.1 11.8c-1.15.65-2.1 2-2.1 3.7a6 6 0 0 0 12 0c0-3.35-2.15-6.15-4.4-8.2" />
+    </svg>
+  )
+}
+
+export function CopyIcon({ size = 14, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <rect x="9" y="9" width="11" height="11" rx="2" />
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    </svg>
+  )
+}

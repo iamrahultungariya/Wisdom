@@ -7,6 +7,8 @@ import type {
   PostItem,
   ScheduleBlock,
   SocialAccount,
+  YouTubeScript,
+  YouTubeTimestamp,
 } from '../types/domain'
 
 export type SyncStatus =
@@ -140,6 +142,35 @@ function mapRemotePost(r: Record<string, unknown>): PostItem {
   }
 }
 
+function mapRemoteYouTubeScript(r: Record<string, unknown>): YouTubeScript {
+  const rawTimestamps = Array.isArray(r.timestamps) ? r.timestamps : []
+  const timestamps: YouTubeTimestamp[] = rawTimestamps
+    .filter(
+      (t): t is Record<string, unknown> =>
+        typeof t === 'object' && t !== null,
+    )
+    .map((t) => ({
+      id: String(t.id ?? crypto.randomUUID()),
+      time: String(t.time ?? '00:00'),
+      label: String(t.label ?? ''),
+    }))
+
+  return {
+    id: String(r.id),
+    title: String(r.title),
+    description: String(r.description ?? ''),
+    script: String(r.script ?? ''),
+    timestamps,
+    status: r.status as YouTubeScript['status'],
+    scheduledDate: r.scheduled_date ? String(r.scheduled_date) : undefined,
+    socialAccountId: r.social_account_id
+      ? String(r.social_account_id)
+      : undefined,
+    createdAt: Number(r.created_at),
+    updatedAt: Number(r.updated_at),
+  }
+}
+
 function schedulePushSync() {
   if (debounceTimer) clearTimeout(debounceTimer)
   debounceTimer = setTimeout(() => {
@@ -158,7 +189,13 @@ export function attachDexieSyncHooks() {
 
   const registerTableHooks = <T extends { id: string; updatedAt?: number }>(
     tableName: SyncTableName,
-    table: typeof db.transactions | typeof db.scheduleBlocks | typeof db.calendarPlans | typeof db.socialAccounts | typeof db.posts,
+    table:
+      | typeof db.transactions
+      | typeof db.scheduleBlocks
+      | typeof db.calendarPlans
+      | typeof db.socialAccounts
+      | typeof db.posts
+      | typeof db.youtubeScripts,
   ) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const dexieTable = table as any
@@ -197,6 +234,7 @@ export function attachDexieSyncHooks() {
   registerTableHooks('calendar_plans', db.calendarPlans)
   registerTableHooks('social_accounts', db.socialAccounts)
   registerTableHooks('posts', db.posts)
+  registerTableHooks('youtube_scripts', db.youtubeScripts)
 }
 
 async function applyRealtimeChange(
@@ -227,6 +265,9 @@ async function applyRealtimeChange(
     } else if (tableName === 'posts') {
       if (isDeleted) await db.posts.delete(id)
       else if (row) await db.posts.put(mapRemotePost(row))
+    } else if (tableName === 'youtube_scripts') {
+      if (isDeleted) await db.youtubeScripts.delete(id)
+      else if (row) await db.youtubeScripts.put(mapRemoteYouTubeScript(row))
     }
   } finally {
     isApplyingRemote = false
@@ -247,6 +288,7 @@ export function startRealtimeSync(userId: string) {
     'calendar_plans',
     'social_accounts',
     'posts',
+    'youtube_scripts',
   ]
 
   let channel = supabase.channel(`wisdom-sync-${userId}`)
@@ -328,6 +370,7 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
             db.calendarPlans,
             db.socialAccounts,
             db.posts,
+            db.youtubeScripts,
             db.deletedRecords,
           ],
           async () => {
@@ -336,6 +379,7 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
             await db.calendarPlans.clear()
             await db.socialAccounts.clear()
             await db.posts.clear()
+            await db.youtubeScripts.clear()
             await db.deletedRecords.clear()
           },
         )
@@ -357,6 +401,7 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       plansLocal,
       socialLocal,
       postsLocal,
+      youtubeLocal,
       tombstones,
     ] = await Promise.all([
       db.transactions.toArray(),
@@ -364,6 +409,7 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       db.calendarPlans.toArray(),
       db.socialAccounts.toArray(),
       db.posts.toArray(),
+      db.youtubeScripts.toArray(),
       db.deletedRecords.toArray(),
     ])
 
@@ -387,6 +433,10 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       lastSyncedAt === 0
         ? postsLocal
         : postsLocal.filter((r) => r.updatedAt > lastSyncedAt)
+    const dirtyYoutube =
+      lastSyncedAt === 0
+        ? youtubeLocal
+        : youtubeLocal.filter((r) => r.updatedAt > lastSyncedAt)
 
     const upsertResults = await Promise.all([
       dirtyTx.length > 0
@@ -479,6 +529,24 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
             })),
           )
         : Promise.resolve({ error: null }),
+      dirtyYoutube.length > 0
+        ? supabase.from('youtube_scripts').upsert(
+            dirtyYoutube.map((item) => ({
+              id: item.id,
+              user_id: userId,
+              title: item.title,
+              description: item.description,
+              script: item.script,
+              timestamps: item.timestamps,
+              status: item.status,
+              scheduled_date: item.scheduledDate ?? null,
+              social_account_id: item.socialAccountId ?? null,
+              created_at: item.createdAt,
+              updated_at: item.updatedAt,
+              deleted_at: null,
+            })),
+          )
+        : Promise.resolve({ error: null }),
     ])
 
     const upsertErr = upsertResults.find((r) => r.error !== null)?.error
@@ -528,21 +596,29 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       return q.is('deleted_at', null)
     }
 
-    const [txRemote, scheduleRemote, plansRemote, socialRemote, postsRemote] =
-      await Promise.all([
-        buildPullQuery('transactions'),
-        buildPullQuery('schedule_blocks'),
-        buildPullQuery('calendar_plans'),
-        buildPullQuery('social_accounts'),
-        buildPullQuery('posts'),
-      ])
+    const [
+      txRemote,
+      scheduleRemote,
+      plansRemote,
+      socialRemote,
+      postsRemote,
+      youtubeRemote,
+    ] = await Promise.all([
+      buildPullQuery('transactions'),
+      buildPullQuery('schedule_blocks'),
+      buildPullQuery('calendar_plans'),
+      buildPullQuery('social_accounts'),
+      buildPullQuery('posts'),
+      buildPullQuery('youtube_scripts'),
+    ])
 
     const pullErr =
       txRemote.error ??
       scheduleRemote.error ??
       plansRemote.error ??
       socialRemote.error ??
-      postsRemote.error
+      postsRemote.error ??
+      youtubeRemote.error
 
     if (pullErr) {
       const s: SyncStatus = { state: 'error', message: pullErr.message }
@@ -560,6 +636,7 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
           db.calendarPlans,
           db.socialAccounts,
           db.posts,
+          db.youtubeScripts,
         ],
         async () => {
           const applyRows = async <T>(
@@ -592,6 +669,11 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
             mapRemoteSocialAccount,
           )
           await applyRows(postsRemote.data, db.posts, mapRemotePost)
+          await applyRows(
+            youtubeRemote.data,
+            db.youtubeScripts,
+            mapRemoteYouTubeScript,
+          )
         },
       )
     } finally {
