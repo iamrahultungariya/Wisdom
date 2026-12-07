@@ -73,6 +73,15 @@ function formatDurationSeconds(totalSeconds: number): string | undefined {
   return `${minutes}:${pad(remaining)}`
 }
 
+function parseIso8601Duration(iso: string): string | undefined {
+  const match = iso.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/i)
+  if (!match) return undefined
+  const hours = Number(match[1] ?? 0)
+  const minutes = Number(match[2] ?? 0)
+  const seconds = Number(match[3] ?? 0)
+  return formatDurationSeconds(hours * 3600 + minutes * 60 + seconds)
+}
+
 function extractYouTubeVideoId(u: URL): string | null {
   const host = u.hostname.replace(/^www\./, '').toLowerCase()
   const segments = u.pathname.split('/').filter(Boolean)
@@ -156,13 +165,17 @@ async function fetchYouTubeMeta(
   }
 
   try {
-    const watchRes = await fetch(`https://www.youtube.com/watch?v=${videoId}`, {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-        'Accept-Language': 'en-US,en;q=0.9',
+    const watchRes = await fetch(
+      `https://www.youtube.com/watch?v=${videoId}&bpctr=9999999999&has_verified=1`,
+      {
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+          'Accept-Language': 'en-US,en;q=0.9',
+          Cookie: 'CONSENT=YES+cb; SOCS=CAI',
+        },
       },
-    })
+    )
     if (watchRes.ok) {
       const html = await watchRes.text()
       if (!title) {
@@ -172,12 +185,71 @@ async function fetchYouTubeMeta(
           ''
       }
       const lenMatch = html.match(/"lengthSeconds"\s*:\s*"(\d+)"/)
+      const approxMatch = html.match(/"approxDurationMs"\s*:\s*"(\d+)"/)
+      const isoMatch = html.match(/itemprop=["']duration["'][^>]+content=["']([^"']+)["']/i)
       if (lenMatch?.[1]) {
         duration = formatDurationSeconds(Number(lenMatch[1]))
+      } else if (approxMatch?.[1]) {
+        duration = formatDurationSeconds(Math.round(Number(approxMatch[1]) / 1000))
+      } else if (isoMatch?.[1]) {
+        duration = parseIso8601Duration(isoMatch[1])
       }
     }
   } catch {
-    // Duration optional if YouTube HTML fetch fails
+    // Continue to Innertube fallback
+  }
+
+  if (!duration) {
+    try {
+      const embedRes = await fetch(`https://www.youtube.com/embed/${videoId}`, {
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+          'Accept-Language': 'en-US,en;q=0.9',
+        },
+      })
+      if (embedRes.ok) {
+        const embedHtml = await embedRes.text()
+        const key = embedHtml.match(/"INNERTUBE_API_KEY"\s*:\s*"([^"]+)"/)?.[1]
+        const ver =
+          embedHtml.match(/"INNERTUBE_CLIENT_VERSION"\s*:\s*"([^"]+)"/)?.[1] ??
+          '2.20261204.00.00'
+        if (key) {
+          const playerRes = await fetch(
+            `https://www.youtube.com/youtubei/v1/player?key=${encodeURIComponent(key)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                context: {
+                  client: {
+                    clientName: 'WEB',
+                    clientVersion: ver,
+                    hl: 'en',
+                    gl: 'US',
+                  },
+                },
+                videoId,
+              }),
+            },
+          )
+          if (playerRes.ok) {
+            const playerJson = await playerRes.json()
+            const rawLen =
+              playerJson?.videoDetails?.lengthSeconds ??
+              playerJson?.microformat?.playerMicroformatRenderer?.lengthSeconds
+            if (rawLen) {
+              duration = formatDurationSeconds(Number(rawLen))
+            }
+            if (!title && typeof playerJson?.videoDetails?.title === 'string') {
+              title = playerJson.videoDetails.title.trim()
+            }
+          }
+        }
+      }
+    } catch {
+      // Duration optional if Innertube fallback fails
+    }
   }
 
   return {
@@ -221,12 +293,20 @@ async function fetchInstagramMeta(
       .trim()
 
     const thumbnailUrl = extractMeta(html, 'og:image')
+    const rawDuration =
+      extractMeta(html, 'video:duration') ??
+      extractMeta(html, 'og:video:duration') ??
+      html.match(/"video_duration"\s*:\s*(\d+(?:\.\d+)?)/)?.[1]
+    const duration = rawDuration
+      ? formatDurationSeconds(Math.round(Number(rawDuration)))
+      : undefined
 
     return {
       platform: 'instagram',
       url: canonicalUrl,
       title: cleanedTitle,
       thumbnailUrl,
+      duration,
       partial: !cleanedTitle,
     }
   } catch {

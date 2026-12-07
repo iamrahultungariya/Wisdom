@@ -43,7 +43,7 @@ export default defineConfig({
           },
         ],
         share_target: {
-          action: '/?share-target=1',
+          action: '/share-target',
           method: 'GET',
           params: {
             title: 'share_title',

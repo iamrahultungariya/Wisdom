@@ -107,18 +107,33 @@ export function App() {
       return
     }
 
-    if (!params.has('share-target')) return
+    const isShareTarget =
+      window.location.pathname === '/share-target' ||
+      params.has('share-target') ||
+      params.has('share_url') ||
+      params.has('share_text') ||
+      params.has('share_title')
+
+    if (!isShareTarget) return
 
     const rawUrl = params.get('share_url') ?? ''
     const rawText = params.get('share_text') ?? ''
-    const rawTitle = params.get('share_title') ?? undefined
+    const rawTitle = params.get('share_title')?.trim() || undefined
     const urlMatch =
+      rawUrl.match(/https?:\/\/[^\s<>"']+/i)?.[0] ||
+      rawText.match(/https?:\/\/[^\s<>"']+/i)?.[0] ||
       rawUrl.trim() ||
-      rawText.match(/https?:\/\/[^\s]+/i)?.[0] ||
       ''
 
-    if (urlMatch) {
-      setSharedWatchLater({ url: urlMatch, title: rawTitle })
+    const derivedTitle =
+      rawTitle ||
+      (urlMatch && rawText
+        ? rawText.replace(urlMatch, '').replace(/\s+/g, ' ').trim() || undefined
+        : undefined)
+
+    const targetValue = urlMatch || rawText.trim()
+    if (targetValue) {
+      setSharedWatchLater({ url: targetValue, title: derivedTitle })
       setActiveModule('watch_later')
     }
     window.history.replaceState({}, '', '/')

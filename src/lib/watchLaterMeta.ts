@@ -170,17 +170,14 @@ export async function fetchWatchLaterMeta(
   const supabase = getSupabaseClient()
   if (supabase) {
     try {
-      const { data: sessionData } = await supabase.auth.getSession()
-      if (sessionData.session) {
-        const { data, error } = await supabase.functions.invoke(
-          'fetch-watch-later-meta',
-          {
-            body: { url: parsed.url },
-          },
-        )
-        if (!error && data && !data.error) {
-          return data as FetchedWatchLaterMeta
-        }
+      const { data, error } = await supabase.functions.invoke(
+        'fetch-watch-later-meta',
+        {
+          body: { url: parsed.url },
+        },
+      )
+      if (!error && data && !data.error) {
+        return data as FetchedWatchLaterMeta
       }
     } catch {
       // Fall through to client-side fallback
