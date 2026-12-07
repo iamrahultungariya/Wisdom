@@ -1,9 +1,10 @@
 import type { User } from '@supabase/supabase-js'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import {
   CheckIcon,
+  DownloadIcon,
   LogOutIcon,
   RefreshIcon,
   UserIcon,
@@ -12,6 +13,14 @@ import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { db } from '../../db/dexie'
 import { syncWithSupabase, type SyncStatus } from '../../db/sync'
+import {
+  getPushStatus,
+  sendTestLocalNotification,
+  subscribeToPush,
+  unsubscribeFromPush,
+  type PushSupportState,
+} from '../../lib/pushNotifications'
+import { usePwaInstall } from '../../lib/pwaInstall'
 import { getSupabaseClient } from '../../lib/supabase'
 
 interface ProfileViewProps {
@@ -45,6 +54,13 @@ export function ProfileView({
   const [savingPassword, setSavingPassword] = useState(false)
   const [passwordError, setPasswordError] = useState<string | null>(null)
   const [syncingNow, setSyncingNow] = useState(false)
+  const [pushStatus, setPushStatus] = useState<PushSupportState>('default')
+  const [pushBusy, setPushBusy] = useState(false)
+  const { canInstall, installed, isIos, triggerInstall } = usePwaInstall()
+
+  useEffect(() => {
+    void getPushStatus().then(setPushStatus)
+  }, [])
 
   const localCounts = useLiveQuery(async () => {
     const [tx, schedule, plans, posts, accounts] = await Promise.all([
@@ -303,6 +319,173 @@ export function ProfileView({
             ))}
           </div>
         )}
+      </section>
+
+      {/* Install Wisdom App (PWA) */}
+      <section className="rounded-[12px] border border-[#DADDD8] bg-[#FAFAFF] p-5 sm:p-6 surface-specular">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-[#1C1C1C]">
+                Install Wisdom App (PWA)
+              </h2>
+              <Badge tone={installed ? 'credit' : 'neutral'}>
+                {installed ? 'Installed' : canInstall ? 'Ready' : 'Browser'}
+              </Badge>
+            </div>
+            <p className="text-xs text-[#575754] mt-0.5">
+              {installed
+                ? 'Wisdom is running as an installed app with offline support and background sync.'
+                : canInstall
+                  ? 'Install Wisdom on your phone or desktop for a native app experience and offline sync.'
+                  : isIos
+                    ? 'On iPhone/iPad: tap Share in Safari and choose "Add to Home Screen".'
+                    : 'Use Chrome/Edge on HTTPS (or localhost) to install, or use your browser menu → "Install app".'}
+            </p>
+          </div>
+
+          {!installed && (
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={!canInstall}
+              onClick={async () => {
+                const outcome = await triggerInstall()
+                if (outcome === 'accepted') {
+                  toast.success('Wisdom app installed!')
+                } else if (outcome === 'unavailable') {
+                  toast.info(
+                    'Use your browser menu → "Install Wisdom" or "Add to Home Screen".',
+                  )
+                }
+              }}
+            >
+              <DownloadIcon size={14} />
+              <span>{canInstall ? 'Install App' : 'Install via Browser'}</span>
+            </Button>
+          )}
+        </div>
+      </section>
+
+      {/* Reminder Notifications (Web Push) */}
+      <section className="rounded-[12px] border border-[#DADDD8] bg-[#FAFAFF] p-5 sm:p-6 surface-specular space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-[#1C1C1C]">
+                Reminder Notifications
+              </h2>
+              <Badge
+                tone={
+                  pushStatus === 'subscribed'
+                    ? 'credit'
+                    : pushStatus === 'denied' || pushStatus === 'unsupported'
+                      ? 'debit'
+                      : 'neutral'
+                }
+              >
+                {pushStatus === 'subscribed'
+                  ? 'Active'
+                  : pushStatus === 'denied'
+                    ? 'Blocked'
+                    : pushStatus === 'missing_vapid'
+                      ? 'VAPID Setup Needed'
+                      : pushStatus === 'unsupported'
+                        ? 'Unsupported'
+                        : 'Off'}
+              </Badge>
+            </div>
+            <p className="text-xs text-[#575754] mt-0.5">
+              {pushStatus === 'subscribed'
+                ? 'Receive native push notifications on this device when scheduled reminders are due.'
+                : pushStatus === 'missing_vapid'
+                  ? 'Add VITE_VAPID_PUBLIC_KEY in your environment to enable Web Push.'
+                  : pushStatus === 'denied'
+                    ? 'Notifications are blocked in browser settings for this site.'
+                    : pushStatus === 'unsupported'
+                      ? 'Requires HTTPS (or localhost) — or on iOS, add Wisdom to your Home Screen first.'
+                      : 'Get notified on Android, Desktop, or iOS Home Screen PWA when tasks start.'}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {pushStatus === 'subscribed' ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={pushBusy}
+                onClick={async () => {
+                  setPushBusy(true)
+                  try {
+                    await unsubscribeFromPush()
+                    setPushStatus(await getPushStatus())
+                    toast.success('Push notifications disabled on this device')
+                  } catch (err) {
+                    toast.error(
+                      err instanceof Error
+                        ? err.message
+                        : 'Failed to disable notifications',
+                    )
+                  } finally {
+                    setPushBusy(false)
+                  }
+                }}
+              >
+                Disable
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={
+                  pushBusy ||
+                  !user ||
+                  pushStatus === 'unsupported' ||
+                  pushStatus === 'missing_vapid' ||
+                  pushStatus === 'denied'
+                }
+                onClick={async () => {
+                  if (!user) return
+                  setPushBusy(true)
+                  try {
+                    await subscribeToPush(user.id)
+                    setPushStatus(await getPushStatus())
+                    toast.success('Push notifications enabled!')
+                  } catch (err) {
+                    toast.error(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not enable notifications',
+                    )
+                  } finally {
+                    setPushBusy(false)
+                  }
+                }}
+              >
+                {pushBusy ? 'Enabling...' : 'Enable Notifications'}
+              </Button>
+            )}
+
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={pushBusy || pushStatus === 'unsupported'}
+              onClick={async () => {
+                try {
+                  await sendTestLocalNotification()
+                } catch (err) {
+                  toast.error(
+                    err instanceof Error
+                      ? err.message
+                      : 'Could not send test notification',
+                  )
+                }
+              }}
+            >
+              Test
+            </Button>
+          </div>
+        </div>
       </section>
 
       {/* Password Update Card (only when signed in) */}

@@ -22,6 +22,7 @@ interface SocialProfilePayload {
   avatarUrl?: string
   bannerUrl?: string
   followersCount?: string
+  postsCount?: string
 }
 
 function parseUrl(raw: string): {
@@ -135,6 +136,12 @@ async function fetchXProfile(
           typeof user.followers === 'number'
             ? Intl.NumberFormat('en', { notation: 'compact' }).format(
                 user.followers,
+              )
+            : undefined,
+        postsCount:
+          typeof user.tweets === 'number'
+            ? Intl.NumberFormat('en', { notation: 'compact' }).format(
+                user.tweets,
               )
             : undefined,
       }

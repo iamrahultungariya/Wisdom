@@ -96,6 +96,7 @@ export function SocialAccountsSection({
         avatarUrl: fresh.avatarUrl,
         bannerUrl: fresh.bannerUrl ?? account.bannerUrl,
         followersCount: fresh.followersCount ?? account.followersCount,
+        postsCount: fresh.postsCount ?? account.postsCount,
         fetchedAt: now,
         updatedAt: now,
       })
@@ -306,9 +307,14 @@ function SocialAccountCard({
             {account.followersCount && (
               <Badge tone="neutral">{account.followersCount} followers</Badge>
             )}
-            <Badge tone="accent">
-              {linkedPosts} {linkedPosts === 1 ? 'post' : 'posts'}
-            </Badge>
+            {account.postsCount && (
+              <Badge tone="neutral">{account.postsCount} posts</Badge>
+            )}
+            {linkedPosts > 0 && (
+              <Badge tone="accent">
+                {linkedPosts} {linkedPosts === 1 ? 'draft' : 'drafts'}
+              </Badge>
+            )}
           </div>
         </div>
 
@@ -395,6 +401,9 @@ function SocialAccountForm({
   const [followersCount, setFollowersCount] = useState(
     initialAccount?.followersCount ?? '',
   )
+  const [postsCount, setPostsCount] = useState(
+    initialAccount?.postsCount ?? '',
+  )
   const [fetching, setFetching] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -416,6 +425,7 @@ function SocialAccountForm({
       setAvatarUrl(result.avatarUrl ?? '')
       setBannerUrl(result.bannerUrl ?? '')
       setFollowersCount(result.followersCount ?? '')
+      setPostsCount(result.postsCount ?? '')
       toast.success(
         result.fromCache
           ? `Loaded @${result.username} from cache`
@@ -443,6 +453,7 @@ function SocialAccountForm({
       avatarUrl: avatarUrl.trim() || undefined,
       bannerUrl: bannerUrl.trim() || undefined,
       followersCount: followersCount.trim() || undefined,
+      postsCount: postsCount.trim() || undefined,
     })
 
     if (!parsed.success) {

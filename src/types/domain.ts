@@ -3,10 +3,17 @@ export type AppModule =
   | 'calendar'
   | 'posts'
   | 'youtube'
+  | 'watch_later'
   | 'money'
   | 'profile'
 
-export type EntryKind = 'money' | 'schedule' | 'plan' | 'post' | 'youtube'
+export type EntryKind =
+  | 'money'
+  | 'schedule'
+  | 'plan'
+  | 'post'
+  | 'youtube'
+  | 'watch_later'
 
 export type TransactionType = 'credit' | 'debit'
 
@@ -38,6 +45,11 @@ export interface ScheduleBlock {
   durationMinutes?: number
   completed: boolean
   notes?: string
+  /** Epoch ms (UTC) when the reminder should fire */
+  reminderAt?: number
+  /** Minutes before startTime (0 = at start time) */
+  reminderMinutesBefore?: number
+  reminderSent?: boolean
   createdAt: number
   updatedAt?: number
 }
@@ -55,6 +67,11 @@ export interface CalendarPlan {
   expectedType?: TransactionType
   completed: boolean
   notes?: string
+  /** Epoch ms (UTC) when the reminder should fire */
+  reminderAt?: number
+  /** Minutes before startTime (0 = at start time) */
+  reminderMinutesBefore?: number
+  reminderSent?: boolean
   createdAt: number
   updatedAt?: number
 }
@@ -82,6 +99,7 @@ export interface SocialAccount {
   avatarUrl?: string
   bannerUrl?: string
   followersCount?: string
+  postsCount?: string
   fetchedAt: number
   createdAt: number
   updatedAt: number
@@ -127,6 +145,33 @@ export interface YouTubeScript {
   scheduledDate?: string
   /** Optional linked YouTube SocialAccount */
   socialAccountId?: string
+  createdAt: number
+  updatedAt: number
+}
+
+export type WatchLaterPlatform = 'youtube' | 'instagram'
+
+export interface WatchLaterPlaylist {
+  id: string
+  name: string
+  category: string
+  createdAt: number
+  updatedAt: number
+}
+
+export interface WatchLaterItem {
+  id: string
+  url: string
+  platform: WatchLaterPlatform
+  title: string
+  thumbnailUrl?: string
+  /** Formatted duration for YouTube videos, e.g. "12:45" */
+  duration?: string
+  category: string
+  playlistId?: string
+  /** Optional personal note (e.g., why saved / who it's for) */
+  note?: string
+  watched: boolean
   createdAt: number
   updatedAt: number
 }

@@ -7,6 +7,7 @@ import { StreakCelebrationOverlay } from '../../features/schedule/StreakCelebrat
 import { useAppStore } from '../../store/useAppStore'
 import type { AppModule } from '../../types/domain'
 import {
+  BookmarkIcon,
   CalendarIcon,
   MoneyIcon,
   MoreHorizontalIcon,
@@ -33,6 +34,7 @@ const NAV_ITEMS: Array<{
   { id: 'calendar', label: 'Calendar', Icon: CalendarIcon },
   { id: 'posts', label: 'Posts', Icon: PostsIcon },
   { id: 'youtube', label: 'YouTube', Icon: YouTubeIcon },
+  { id: 'watch_later', label: 'Watch Later', Icon: BookmarkIcon },
   { id: 'money', label: 'Money', Icon: MoneyIcon },
 ]
 
@@ -53,6 +55,7 @@ const MOBILE_MORE_NAV: Array<{
 }> = [
   { id: 'posts', label: 'Posts', Icon: PostsIcon },
   { id: 'youtube', label: 'YouTube', Icon: YouTubeIcon },
+  { id: 'watch_later', label: 'Watch Later', Icon: BookmarkIcon },
   { id: 'profile', label: 'Profile', Icon: UserIcon },
 ]
 

@@ -5,6 +5,8 @@ import type {
   PostItem,
   ScheduleBlock,
   SocialAccount,
+  WatchLaterItem,
+  WatchLaterPlaylist,
   YouTubeScript,
 } from '../types/domain'
 
@@ -15,6 +17,8 @@ export type SyncTableName =
   | 'social_accounts'
   | 'posts'
   | 'youtube_scripts'
+  | 'watch_later_playlists'
+  | 'watch_later_items'
 
 export interface DeletedRecord {
   /** Composite key `${table}:${id}` */
@@ -31,6 +35,8 @@ class WisdomDatabase extends Dexie {
   socialAccounts!: EntityTable<SocialAccount, 'id'>
   posts!: EntityTable<PostItem, 'id'>
   youtubeScripts!: EntityTable<YouTubeScript, 'id'>
+  watchLaterPlaylists!: EntityTable<WatchLaterPlaylist, 'id'>
+  watchLaterItems!: EntityTable<WatchLaterItem, 'id'>
   deletedRecords!: EntityTable<DeletedRecord, 'key'>
 
   constructor() {
@@ -59,6 +65,20 @@ class WisdomDatabase extends Dexie {
         'id, status, platform, scheduledDate, socialAccountId, updatedAt, createdAt',
       youtubeScripts:
         'id, status, scheduledDate, socialAccountId, updatedAt, createdAt',
+      deletedRecords: 'key, table, id, deletedAt',
+    })
+    this.version(4).stores({
+      transactions: 'id, date, type, account, category, createdAt, updatedAt',
+      scheduleBlocks: 'id, date, startTime, completed, createdAt, updatedAt',
+      calendarPlans: 'id, date, kind, completed, createdAt, updatedAt',
+      socialAccounts: 'id, platform, username, fetchedAt, updatedAt, createdAt',
+      posts:
+        'id, status, platform, scheduledDate, socialAccountId, updatedAt, createdAt',
+      youtubeScripts:
+        'id, status, scheduledDate, socialAccountId, updatedAt, createdAt',
+      watchLaterPlaylists: 'id, category, name, updatedAt, createdAt',
+      watchLaterItems:
+        'id, platform, category, playlistId, watched, updatedAt, createdAt',
       deletedRecords: 'key, table, id, deletedAt',
     })
   }

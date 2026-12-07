@@ -17,6 +17,7 @@ export interface FetchedSocialProfile {
   avatarUrl?: string
   bannerUrl?: string
   followersCount?: string
+  postsCount?: string
   fromCache?: boolean
 }
 
@@ -105,6 +106,7 @@ async function fetchViaFxTwitter(
         avatar_url?: string
         banner_url?: string
         followers?: number
+        tweets?: number
       }
     }
     if (!json.user) return null
@@ -122,6 +124,12 @@ async function fetchViaFxTwitter(
         typeof json.user.followers === 'number'
           ? Intl.NumberFormat('en', { notation: 'compact' }).format(
               json.user.followers,
+            )
+          : undefined,
+      postsCount:
+        typeof json.user.tweets === 'number'
+          ? Intl.NumberFormat('en', { notation: 'compact' }).format(
+              json.user.tweets,
             )
           : undefined,
     }
@@ -209,6 +217,7 @@ export async function fetchSocialProfile(
         avatarUrl: existing.avatarUrl,
         bannerUrl: existing.bannerUrl,
         followersCount: existing.followersCount,
+        postsCount: existing.postsCount,
         fromCache: true,
       }
     }

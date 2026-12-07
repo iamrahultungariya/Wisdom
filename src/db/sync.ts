@@ -1,12 +1,18 @@
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { db, type SyncTableName } from './dexie'
 import { getSupabaseClient } from '../lib/supabase'
+import {
+  mirrorLastSyncedAtForSw,
+  registerBackgroundSync,
+} from '../lib/swAuthBridge'
 import type {
   CalendarPlan,
   MoneyTransaction,
   PostItem,
   ScheduleBlock,
   SocialAccount,
+  WatchLaterItem,
+  WatchLaterPlaylist,
   YouTubeScript,
   YouTubeTimestamp,
 } from '../types/domain'
@@ -60,6 +66,7 @@ function getLastSyncedAt(userId: string): number {
 
 function setLastSyncedAt(userId: string, ts: number) {
   localStorage.setItem(`${LAST_SYNC_KEY_PREFIX}${userId}`, String(ts))
+  void mirrorLastSyncedAtForSw(userId, ts)
 }
 
 function mapRemoteTransaction(r: Record<string, unknown>): MoneyTransaction {
@@ -87,6 +94,13 @@ function mapRemoteSchedule(r: Record<string, unknown>): ScheduleBlock {
       r.duration_minutes != null ? Number(r.duration_minutes) : undefined,
     completed: Boolean(r.completed),
     notes: r.notes ? String(r.notes) : undefined,
+    reminderAt: r.reminder_at != null ? Number(r.reminder_at) : undefined,
+    reminderMinutesBefore:
+      r.reminder_minutes_before != null
+        ? Number(r.reminder_minutes_before)
+        : undefined,
+    reminderSent:
+      r.reminder_sent != null ? Boolean(r.reminder_sent) : undefined,
     createdAt: Number(r.created_at),
     updatedAt: r.updated_at ? Number(r.updated_at) : Number(r.created_at),
   }
@@ -104,6 +118,13 @@ function mapRemotePlan(r: Record<string, unknown>): CalendarPlan {
     expectedType: (r.expected_type as CalendarPlan['expectedType']) ?? undefined,
     completed: Boolean(r.completed),
     notes: r.notes ? String(r.notes) : undefined,
+    reminderAt: r.reminder_at != null ? Number(r.reminder_at) : undefined,
+    reminderMinutesBefore:
+      r.reminder_minutes_before != null
+        ? Number(r.reminder_minutes_before)
+        : undefined,
+    reminderSent:
+      r.reminder_sent != null ? Boolean(r.reminder_sent) : undefined,
     createdAt: Number(r.created_at),
     updatedAt: r.updated_at ? Number(r.updated_at) : Number(r.created_at),
   }
@@ -120,7 +141,37 @@ function mapRemoteSocialAccount(r: Record<string, unknown>): SocialAccount {
     avatarUrl: r.avatar_url ? String(r.avatar_url) : undefined,
     bannerUrl: r.banner_url ? String(r.banner_url) : undefined,
     followersCount: r.followers_count ? String(r.followers_count) : undefined,
+    postsCount: r.posts_count ? String(r.posts_count) : undefined,
     fetchedAt: Number(r.fetched_at),
+    createdAt: Number(r.created_at),
+    updatedAt: Number(r.updated_at),
+  }
+}
+
+function mapRemoteWatchLaterPlaylist(
+  r: Record<string, unknown>,
+): WatchLaterPlaylist {
+  return {
+    id: String(r.id),
+    name: String(r.name),
+    category: String(r.category ?? 'General'),
+    createdAt: Number(r.created_at),
+    updatedAt: Number(r.updated_at),
+  }
+}
+
+function mapRemoteWatchLaterItem(r: Record<string, unknown>): WatchLaterItem {
+  return {
+    id: String(r.id),
+    url: String(r.url),
+    platform: r.platform as WatchLaterItem['platform'],
+    title: String(r.title),
+    thumbnailUrl: r.thumbnail_url ? String(r.thumbnail_url) : undefined,
+    duration: r.duration ? String(r.duration) : undefined,
+    category: String(r.category ?? 'General'),
+    playlistId: r.playlist_id ? String(r.playlist_id) : undefined,
+    note: r.note ? String(r.note) : undefined,
+    watched: Boolean(r.watched),
     createdAt: Number(r.created_at),
     updatedAt: Number(r.updated_at),
   }
@@ -172,6 +223,9 @@ function mapRemoteYouTubeScript(r: Record<string, unknown>): YouTubeScript {
 }
 
 function schedulePushSync() {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    void registerBackgroundSync()
+  }
   if (debounceTimer) clearTimeout(debounceTimer)
   debounceTimer = setTimeout(() => {
     void syncWithSupabase()
@@ -195,7 +249,9 @@ export function attachDexieSyncHooks() {
       | typeof db.calendarPlans
       | typeof db.socialAccounts
       | typeof db.posts
-      | typeof db.youtubeScripts,
+      | typeof db.youtubeScripts
+      | typeof db.watchLaterPlaylists
+      | typeof db.watchLaterItems,
   ) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const dexieTable = table as any
@@ -235,6 +291,8 @@ export function attachDexieSyncHooks() {
   registerTableHooks('social_accounts', db.socialAccounts)
   registerTableHooks('posts', db.posts)
   registerTableHooks('youtube_scripts', db.youtubeScripts)
+  registerTableHooks('watch_later_playlists', db.watchLaterPlaylists)
+  registerTableHooks('watch_later_items', db.watchLaterItems)
 }
 
 async function applyRealtimeChange(
@@ -268,6 +326,13 @@ async function applyRealtimeChange(
     } else if (tableName === 'youtube_scripts') {
       if (isDeleted) await db.youtubeScripts.delete(id)
       else if (row) await db.youtubeScripts.put(mapRemoteYouTubeScript(row))
+    } else if (tableName === 'watch_later_playlists') {
+      if (isDeleted) await db.watchLaterPlaylists.delete(id)
+      else if (row)
+        await db.watchLaterPlaylists.put(mapRemoteWatchLaterPlaylist(row))
+    } else if (tableName === 'watch_later_items') {
+      if (isDeleted) await db.watchLaterItems.delete(id)
+      else if (row) await db.watchLaterItems.put(mapRemoteWatchLaterItem(row))
     }
   } finally {
     isApplyingRemote = false
@@ -289,6 +354,8 @@ export function startRealtimeSync(userId: string) {
     'social_accounts',
     'posts',
     'youtube_scripts',
+    'watch_later_playlists',
+    'watch_later_items',
   ]
 
   let channel = supabase.channel(`wisdom-sync-${userId}`)
@@ -342,6 +409,7 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
     }
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      void registerBackgroundSync()
       const s: SyncStatus = { state: 'offline' }
       emitStatus(s)
       return s
@@ -371,6 +439,8 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
             db.socialAccounts,
             db.posts,
             db.youtubeScripts,
+            db.watchLaterPlaylists,
+            db.watchLaterItems,
             db.deletedRecords,
           ],
           async () => {
@@ -380,6 +450,8 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
             await db.socialAccounts.clear()
             await db.posts.clear()
             await db.youtubeScripts.clear()
+            await db.watchLaterPlaylists.clear()
+            await db.watchLaterItems.clear()
             await db.deletedRecords.clear()
           },
         )
@@ -402,6 +474,8 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       socialLocal,
       postsLocal,
       youtubeLocal,
+      watchLaterPlaylistsLocal,
+      watchLaterItemsLocal,
       tombstones,
     ] = await Promise.all([
       db.transactions.toArray(),
@@ -410,6 +484,8 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       db.socialAccounts.toArray(),
       db.posts.toArray(),
       db.youtubeScripts.toArray(),
+      db.watchLaterPlaylists.toArray(),
+      db.watchLaterItems.toArray(),
       db.deletedRecords.toArray(),
     ])
 
@@ -437,6 +513,14 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       lastSyncedAt === 0
         ? youtubeLocal
         : youtubeLocal.filter((r) => r.updatedAt > lastSyncedAt)
+    const dirtyWatchLaterPlaylists =
+      lastSyncedAt === 0
+        ? watchLaterPlaylistsLocal
+        : watchLaterPlaylistsLocal.filter((r) => r.updatedAt > lastSyncedAt)
+    const dirtyWatchLaterItems =
+      lastSyncedAt === 0
+        ? watchLaterItemsLocal
+        : watchLaterItemsLocal.filter((r) => r.updatedAt > lastSyncedAt)
 
     const upsertResults = await Promise.all([
       dirtyTx.length > 0
@@ -468,6 +552,9 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
               duration_minutes: item.durationMinutes ?? null,
               completed: item.completed,
               notes: item.notes ?? null,
+              reminder_at: item.reminderAt ?? null,
+              reminder_minutes_before: item.reminderMinutesBefore ?? null,
+              reminder_sent: item.reminderSent ?? false,
               created_at: item.createdAt,
               updated_at: item.updatedAt ?? item.createdAt,
               deleted_at: null,
@@ -486,6 +573,9 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
               expected_type: item.expectedType ?? null,
               completed: item.completed,
               notes: item.notes ?? null,
+              reminder_at: item.reminderAt ?? null,
+              reminder_minutes_before: item.reminderMinutesBefore ?? null,
+              reminder_sent: item.reminderSent ?? false,
               created_at: item.createdAt,
               updated_at: item.updatedAt ?? item.createdAt,
               deleted_at: null,
@@ -505,6 +595,7 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
               avatar_url: item.avatarUrl ?? null,
               banner_url: item.bannerUrl ?? null,
               followers_count: item.followersCount ?? null,
+              posts_count: item.postsCount ?? null,
               fetched_at: item.fetchedAt,
               created_at: item.createdAt,
               updated_at: item.updatedAt,
@@ -541,6 +632,39 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
               status: item.status,
               scheduled_date: item.scheduledDate ?? null,
               social_account_id: item.socialAccountId ?? null,
+              created_at: item.createdAt,
+              updated_at: item.updatedAt,
+              deleted_at: null,
+            })),
+          )
+        : Promise.resolve({ error: null }),
+      dirtyWatchLaterPlaylists.length > 0
+        ? supabase.from('watch_later_playlists').upsert(
+            dirtyWatchLaterPlaylists.map((item) => ({
+              id: item.id,
+              user_id: userId,
+              name: item.name,
+              category: item.category,
+              created_at: item.createdAt,
+              updated_at: item.updatedAt,
+              deleted_at: null,
+            })),
+          )
+        : Promise.resolve({ error: null }),
+      dirtyWatchLaterItems.length > 0
+        ? supabase.from('watch_later_items').upsert(
+            dirtyWatchLaterItems.map((item) => ({
+              id: item.id,
+              user_id: userId,
+              url: item.url,
+              platform: item.platform,
+              title: item.title,
+              thumbnail_url: item.thumbnailUrl ?? null,
+              duration: item.duration ?? null,
+              category: item.category,
+              playlist_id: item.playlistId ?? null,
+              note: item.note ?? null,
+              watched: item.watched,
               created_at: item.createdAt,
               updated_at: item.updatedAt,
               deleted_at: null,
@@ -603,6 +727,8 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       socialRemote,
       postsRemote,
       youtubeRemote,
+      watchLaterPlaylistsRemote,
+      watchLaterItemsRemote,
     ] = await Promise.all([
       buildPullQuery('transactions'),
       buildPullQuery('schedule_blocks'),
@@ -610,6 +736,8 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       buildPullQuery('social_accounts'),
       buildPullQuery('posts'),
       buildPullQuery('youtube_scripts'),
+      buildPullQuery('watch_later_playlists'),
+      buildPullQuery('watch_later_items'),
     ])
 
     const pullErr =
@@ -618,7 +746,9 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       plansRemote.error ??
       socialRemote.error ??
       postsRemote.error ??
-      youtubeRemote.error
+      youtubeRemote.error ??
+      watchLaterPlaylistsRemote.error ??
+      watchLaterItemsRemote.error
 
     if (pullErr) {
       const s: SyncStatus = { state: 'error', message: pullErr.message }
@@ -637,6 +767,8 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
           db.socialAccounts,
           db.posts,
           db.youtubeScripts,
+          db.watchLaterPlaylists,
+          db.watchLaterItems,
         ],
         async () => {
           const applyRows = async <T>(
@@ -673,6 +805,16 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
             youtubeRemote.data,
             db.youtubeScripts,
             mapRemoteYouTubeScript,
+          )
+          await applyRows(
+            watchLaterPlaylistsRemote.data,
+            db.watchLaterPlaylists,
+            mapRemoteWatchLaterPlaylist,
+          )
+          await applyRows(
+            watchLaterItemsRemote.data,
+            db.watchLaterItems,
+            mapRemoteWatchLaterItem,
           )
         },
       )

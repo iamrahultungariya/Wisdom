@@ -8,6 +8,10 @@ export function isSupabaseConfigured(): boolean {
   return Boolean(supabaseUrl && supabaseAnonKey)
 }
 
+export function getSupabaseConfig(): { url: string; anonKey: string } {
+  return { url: supabaseUrl, anonKey: supabaseAnonKey }
+}
+
 /**
  * Returns a non-localhost redirect URL for Supabase Auth emails (signup confirmation,
  * password reset). If VITE_SITE_URL is set, always uses it. If running on a deployed

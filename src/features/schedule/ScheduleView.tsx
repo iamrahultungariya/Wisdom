@@ -15,6 +15,7 @@ import { ConfirmDeleteDialog } from '../../components/ui/ConfirmDeleteDialog'
 import { DatePicker } from '../../components/ui/DatePicker'
 import { Dialog } from '../../components/ui/Dialog'
 import { RowActionMenu } from '../../components/ui/RowActionMenu'
+import { Select } from '../../components/ui/Select'
 import { TimePicker } from '../../components/ui/TimePicker'
 import { db } from '../../db/dexie'
 import { scheduleEntrySchema } from '../../lib/schemas'
@@ -413,6 +414,13 @@ export function ScheduleView() {
                           {formatDuration(block.durationMinutes)}
                         </Badge>
                       )}
+                      {block.reminderMinutesBefore != null && (
+                        <Badge tone="accent" className="tabular-nums">
+                          {block.reminderMinutesBefore === 0
+                            ? 'Reminder at start'
+                            : `Reminder ${block.reminderMinutesBefore}m before`}
+                        </Badge>
+                      )}
                       <span className="text-[#DADDD8]">·</span>
                       <span>{formatDisplayDate(block.date)}</span>
                     </div>
@@ -496,6 +504,11 @@ function ScheduleBlockForm({
       : '',
   )
   const [notes, setNotes] = useState(initialBlock?.notes ?? '')
+  const [reminderOption, setReminderOption] = useState<string>(
+    initialBlock?.reminderMinutesBefore != null
+      ? String(initialBlock.reminderMinutesBefore)
+      : 'none',
+  )
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -519,16 +532,38 @@ function ScheduleBlockForm({
       return
     }
 
+    const reminderMinutesBefore =
+      reminderOption === 'none' ? undefined : Number(reminderOption)
+    let reminderAt: number | undefined
+    if (reminderMinutesBefore != null && Number.isFinite(reminderMinutesBefore)) {
+      const startMs = new Date(`${parsed.data.date}T${parsed.data.startTime}:00`).getTime()
+      if (Number.isFinite(startMs)) {
+        reminderAt = startMs - reminderMinutesBefore * 60_000
+      }
+    }
+
+    const reminderChanged =
+      initialBlock?.reminderAt !== reminderAt ||
+      initialBlock?.reminderMinutesBefore !== reminderMinutesBefore
+
     setSubmitting(true)
     try {
       if (initialBlock) {
-        await db.scheduleBlocks.update(initialBlock.id, parsed.data)
+        await db.scheduleBlocks.update(initialBlock.id, {
+          ...parsed.data,
+          reminderAt,
+          reminderMinutesBefore,
+          reminderSent: reminderChanged ? false : initialBlock.reminderSent,
+        })
         toast.success(`Updated "${parsed.data.title}"`)
       } else {
         const id = crypto.randomUUID()
         await db.scheduleBlocks.add({
           id,
           ...parsed.data,
+          reminderAt,
+          reminderMinutesBefore,
+          reminderSent: false,
           completed: false,
           createdAt: Date.now(),
         })
@@ -620,21 +655,45 @@ function ScheduleBlockForm({
         </div>
       </div>
 
-      <div>
-        <label
-          htmlFor="sched-notes"
-          className="block text-xs font-medium text-[#575754] mb-1.5"
-        >
-          Notes (optional)
-        </label>
-        <input
-          id="sched-notes"
-          type="text"
-          placeholder="Context or deliverable"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          className={inputClass}
-        />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label
+            htmlFor="sched-reminder"
+            className="block text-xs font-medium text-[#575754] mb-1.5"
+          >
+            Push Reminder
+          </label>
+          <Select
+            id="sched-reminder"
+            value={reminderOption}
+            onChange={setReminderOption}
+            searchable={false}
+            options={[
+              { value: 'none', label: 'No reminder' },
+              { value: '0', label: 'At start time' },
+              { value: '10', label: '10 min before' },
+              { value: '30', label: '30 min before' },
+              { value: '60', label: '1 hour before' },
+            ]}
+          />
+        </div>
+
+        <div>
+          <label
+            htmlFor="sched-notes"
+            className="block text-xs font-medium text-[#575754] mb-1.5"
+          >
+            Notes (optional)
+          </label>
+          <input
+            id="sched-notes"
+            type="text"
+            placeholder="Context or deliverable"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            className={inputClass}
+          />
+        </div>
       </div>
 
       {error && (

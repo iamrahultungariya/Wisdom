@@ -7,7 +7,12 @@ import {
   syncWithSupabase,
   type SyncStatus,
 } from '../../db/sync'
-import { getSupabaseClient, isSupabaseConfigured } from '../../lib/supabase'
+import {
+  getSupabaseClient,
+  getSupabaseConfig,
+  isSupabaseConfigured,
+} from '../../lib/supabase'
+import { mirrorAuthForSw } from '../../lib/swAuthBridge'
 
 export type VerificationState =
   | { status: 'idle' }
@@ -117,7 +122,18 @@ export function useAuth() {
       setLoading(false)
 
       if (data.session) {
+        const cfg = getSupabaseConfig()
+        void mirrorAuthForSw({
+          supabaseUrl: cfg.url,
+          supabaseAnonKey: cfg.anonKey,
+          accessToken: data.session.access_token,
+          refreshToken: data.session.refresh_token,
+          expiresAt: data.session.expires_at,
+          userId: data.session.user.id,
+        })
         void syncWithSupabase()
+      } else {
+        void mirrorAuthForSw(null)
       }
     }
 
@@ -130,10 +146,20 @@ export function useAuth() {
         if (nextSession) {
           localStorage.removeItem(LOCAL_MODE_KEY)
           setLocalOnlyBypass(false)
+          const cfg = getSupabaseConfig()
+          void mirrorAuthForSw({
+            supabaseUrl: cfg.url,
+            supabaseAnonKey: cfg.anonKey,
+            accessToken: nextSession.access_token,
+            refreshToken: nextSession.refresh_token,
+            expiresAt: nextSession.expires_at,
+            userId: nextSession.user.id,
+          })
           if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
             void syncWithSupabase()
           }
         } else {
+          void mirrorAuthForSw(null)
           stopRealtimeSync()
         }
       },
@@ -146,15 +172,22 @@ export function useAuth() {
       // Trigger syncStatus update to offline
       void syncWithSupabase()
     }
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void syncWithSupabase()
+      }
+    }
 
     window.addEventListener('online', handleOnline)
     window.addEventListener('offline', handleOffline)
+    document.addEventListener('visibilitychange', handleVisibility)
 
     return () => {
       mounted = false
       authSub.subscription.unsubscribe()
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('offline', handleOffline)
+      document.removeEventListener('visibilitychange', handleVisibility)
     }
   }, [])
 

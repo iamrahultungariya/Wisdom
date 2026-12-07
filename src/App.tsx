@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { domAnimation, LazyMotion, MotionConfig } from 'framer-motion'
+import { useCallback, useEffect, useState } from 'react'
 import { Toaster } from 'sonner'
 import { AppShell } from './components/layout/AppShell'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
@@ -10,6 +11,7 @@ import { MoneyView } from './features/money/MoneyView'
 import { PostsView } from './features/posts/PostsView'
 import { ProfileView } from './features/profile/ProfileView'
 import { ScheduleView } from './features/schedule/ScheduleView'
+import { WatchLaterView } from './features/watch-later/WatchLaterView'
 import { YouTubeView } from './features/youtube/YouTubeView'
 import { useAppStore } from './store/useAppStore'
 
@@ -30,12 +32,16 @@ function ActiveWorkspace({
   syncStatus,
   onOpenSignIn,
   onSignOut,
+  sharedWatchLater,
+  onConsumeShare,
 }: {
   user: ReturnType<typeof useAuth>['user']
   configured: boolean
   syncStatus: ReturnType<typeof useAuth>['syncStatus']
   onOpenSignIn: () => void
   onSignOut: () => Promise<void>
+  sharedWatchLater: { url: string; title?: string } | null
+  onConsumeShare: () => void
 }) {
   const activeModule = useAppStore((s) => s.activeModule)
 
@@ -48,6 +54,14 @@ function ActiveWorkspace({
       return <PostsView />
     case 'youtube':
       return <YouTubeView />
+    case 'watch_later':
+      return (
+        <WatchLaterView
+          sharedUrl={sharedWatchLater?.url}
+          sharedTitle={sharedWatchLater?.title}
+          onConsumeShare={onConsumeShare}
+        />
+      )
     case 'money':
       return <MoneyView />
     case 'profile':
@@ -77,6 +91,42 @@ export function App() {
     signOut,
     clearVerification,
   } = useAuth()
+
+  const setActiveModule = useAppStore((s) => s.setActiveModule)
+  const [sharedWatchLater, setSharedWatchLater] = useState<{
+    url: string
+    title?: string
+  } | null>(null)
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const moduleParam = params.get('module')
+    if (moduleParam === 'schedule') {
+      setActiveModule('schedule')
+      window.history.replaceState({}, '', '/')
+      return
+    }
+
+    if (!params.has('share-target')) return
+
+    const rawUrl = params.get('share_url') ?? ''
+    const rawText = params.get('share_text') ?? ''
+    const rawTitle = params.get('share_title') ?? undefined
+    const urlMatch =
+      rawUrl.trim() ||
+      rawText.match(/https?:\/\/[^\s]+/i)?.[0] ||
+      ''
+
+    if (urlMatch) {
+      setSharedWatchLater({ url: urlMatch, title: rawTitle })
+      setActiveModule('watch_later')
+    }
+    window.history.replaceState({}, '', '/')
+  }, [setActiveModule])
+
+  const handleConsumeShare = useCallback(() => {
+    setSharedWatchLater(null)
+  }, [])
 
   const showAuthPage =
     authRequested || (configured && !loading && !user && !localOnlyBypass)
@@ -111,6 +161,8 @@ export function App() {
                   syncStatus={syncStatus}
                   onOpenSignIn={exitLocalOnlyMode}
                   onSignOut={signOut}
+                  sharedWatchLater={sharedWatchLater}
+                  onConsumeShare={handleConsumeShare}
                 />
               </AppShell>
             )}

@@ -35,12 +35,12 @@ export function Dialog({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.1, ease: 'easeOut' }}
                 className={[
-                  'pointer-events-auto w-full bg-[#FAFAFF] border border-[#DADDD8] shadow-[0_12px_32px_rgba(28,28,28,0.12)]',
+                  'pointer-events-auto w-full max-h-[92dvh] flex flex-col overflow-hidden bg-[#FAFAFF] border border-[#DADDD8] shadow-[0_12px_32px_rgba(28,28,28,0.12)]',
                   'rounded-t-[16px] sm:rounded-[16px]',
                   maxWidthClass,
                 ].join(' ')}
               >
-                <div className="flex items-start justify-between gap-4 px-6 py-4 bg-[#EEF0F2] border-b border-[#DADDD8] rounded-t-[16px]">
+                <div className="flex items-start justify-between gap-4 px-6 py-4 bg-[#EEF0F2] border-b border-[#DADDD8] rounded-t-[16px] shrink-0">
                   <div className="min-w-0">
                     <RadixDialog.Title className="text-base font-semibold tracking-[-0.015em] text-[#1C1C1C] truncate">
                       {title}
@@ -63,7 +63,7 @@ export function Dialog({
                   </RadixDialog.Close>
                 </div>
 
-                <div className="p-6">{children}</div>
+                <div className="p-6 flex-1 min-h-0 overflow-y-auto">{children}</div>
               </m.div>
             </div>
           </RadixDialog.Content>

@@ -57,6 +57,7 @@ export const socialAccountSchema = z.object({
   avatarUrl: z.string().trim().url().optional().or(z.literal('')),
   bannerUrl: z.string().trim().url().optional().or(z.literal('')),
   followersCount: z.string().trim().max(40).optional(),
+  postsCount: z.string().trim().max(40).optional(),
 })
 
 export const youtubeTimestampSchema = z.object({
@@ -91,3 +92,23 @@ export type PlanEntryInput = z.infer<typeof planEntrySchema>
 export type PostEntryInput = z.infer<typeof postEntrySchema>
 export type SocialAccountInput = z.infer<typeof socialAccountSchema>
 export type YouTubeScriptInput = z.infer<typeof youtubeScriptSchema>
+
+export const watchLaterPlaylistSchema = z.object({
+  name: z.string().trim().min(1, 'Playlist name is required').max(80),
+  category: z.string().trim().min(1, 'Category is required').max(50),
+})
+
+export const watchLaterItemSchema = z.object({
+  url: z.string().trim().url('Enter a valid YouTube or Instagram link'),
+  platform: z.enum(['youtube', 'instagram']),
+  title: z.string().trim().min(1, 'Title is required').max(200),
+  thumbnailUrl: z.string().trim().url().optional().or(z.literal('')),
+  duration: z.string().trim().max(24).optional(),
+  category: z.string().trim().min(1, 'Category is required').max(50),
+  playlistId: z.string().trim().optional(),
+  note: z.string().trim().max(600).optional(),
+  watched: z.boolean().default(false),
+})
+
+export type WatchLaterPlaylistInput = z.infer<typeof watchLaterPlaylistSchema>
+export type WatchLaterItemInput = z.infer<typeof watchLaterItemSchema>
