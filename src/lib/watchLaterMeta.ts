@@ -1,4 +1,4 @@
-import { getSupabaseClient } from './supabase'
+import { getSupabaseClient, getSupabaseConfig } from './supabase'
 import type { WatchLaterPlatform } from '../types/domain'
 
 export interface ParsedWatchLaterUrl {
@@ -13,6 +13,7 @@ export interface FetchedWatchLaterMeta {
   title: string
   thumbnailUrl?: string
   duration?: string
+  videoUrl?: string
   partial?: boolean
 }
 
@@ -269,4 +270,85 @@ export async function fetchWatchLaterMeta(
   }
 
   return fallback
+}
+
+const STREAM_CACHE_TTL_MS = 30 * 60 * 1000
+const instagramStreamCache = new Map<
+  string,
+  { videoUrl: string | null; expiresAt: number }
+>()
+
+export function getInstagramProxyUrl(videoUrl: string): string | null {
+  const { url } = getSupabaseConfig()
+  if (!url) return null
+  return `${url.replace(/\/+$/, '')}/functions/v1/fetch-watch-later-meta?proxy=${encodeURIComponent(videoUrl)}`
+}
+
+export async function resolveInstagramStream(
+  rawUrl: string,
+): Promise<string | null> {
+  const parsed = parseWatchLaterUrl(rawUrl)
+  if (!parsed || parsed.platform !== 'instagram') return null
+
+  const cached = instagramStreamCache.get(parsed.url)
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.videoUrl
+  }
+
+  let videoUrl: string | null = null
+
+  const supabase = getSupabaseClient()
+  if (supabase) {
+    try {
+      const { data, error } = await supabase.functions.invoke(
+        'fetch-watch-later-meta',
+        {
+          body: { url: parsed.url, includeStream: true },
+        },
+      )
+      if (!error && data && typeof data.videoUrl === 'string' && data.videoUrl) {
+        videoUrl = data.videoUrl
+      }
+    } catch {
+      // Fall through to client-side embed HTML extraction
+    }
+  }
+
+  if (!videoUrl) {
+    const match = parsed.url.match(/instagram\.com\/(reel|p|tv)\/([^/?#]+)/i)
+    if (match) {
+      const [, kind, shortcode] = match
+      const embedUrl = `https://www.instagram.com/${kind.toLowerCase()}/${shortcode}/embed/captioned/`
+      try {
+        const res = await fetch(
+          `https://api.allorigins.win/raw?url=${encodeURIComponent(embedUrl)}`,
+        )
+        if (res.ok) {
+          const html = await res.text()
+          const rawVideo =
+            html.match(/"video_url"\s*:\s*"([^"]+)"/)?.[1] ??
+            html.match(/"playback_url"\s*:\s*"([^"]+)"/)?.[1] ??
+            html.match(/"video_versions"\s*:\s*\[\s*\{[^}]*"url"\s*:\s*"([^"]+)"/)?.[1]
+          if (rawVideo) {
+            const cleaned = rawVideo
+              .replace(/&amp;/g, '&')
+              .replace(/\\u0026/g, '&')
+              .replace(/\\\//g, '/')
+            if (/^https?:\/\//i.test(cleaned)) {
+              videoUrl = cleaned
+            }
+          }
+        }
+      } catch {
+        // Fall back to iframe embed in UI
+      }
+    }
+  }
+
+  instagramStreamCache.set(parsed.url, {
+    videoUrl,
+    expiresAt: Date.now() + STREAM_CACHE_TTL_MS,
+  })
+
+  return videoUrl
 }

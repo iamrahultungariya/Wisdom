@@ -4,6 +4,7 @@ import {
   CheckIcon,
   EditIcon,
   InstagramIcon,
+  PlayIcon,
   TrashIcon,
   YouTubeIcon,
 } from '../../components/icons/Icons'
@@ -15,6 +16,7 @@ import { isPortraitMedia } from './watchLaterUtils'
 interface WatchLaterCardProps {
   item: WatchLaterItem
   playlist?: WatchLaterPlaylist
+  onPlay: () => void
   onToggleWatched: () => void
   onEdit: () => void
   onDelete: () => void
@@ -23,6 +25,7 @@ interface WatchLaterCardProps {
 export function WatchLaterCard({
   item,
   playlist,
+  onPlay,
   onToggleWatched,
   onEdit,
   onDelete,
@@ -38,11 +41,11 @@ export function WatchLaterCard({
       }`}
     >
       {/* Thumbnail / Poster */}
-      <a
-        href={item.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={`relative block overflow-hidden group ${
+      <button
+        type="button"
+        onClick={onPlay}
+        aria-label={`Watch ${item.title} in app`}
+        className={`relative block w-full text-left overflow-hidden group cursor-pointer ${
           isPortrait ? 'bg-[#1C1C1C]/95 py-2' : 'aspect-video bg-[#EEF0F2]'
         }`}
       >
@@ -98,13 +101,20 @@ export function WatchLaterCard({
           </span>
         )}
 
+        {/* Hover Play overlay */}
+        <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#1C1C1C]/0 group-hover:bg-[#1C1C1C]/25 transition-colors duration-150">
+          <span className="h-11 w-11 rounded-full bg-[#1C1C1C]/85 text-[#FAFAFF] flex items-center justify-center shadow-md opacity-90 sm:opacity-0 sm:group-hover:opacity-100 scale-95 group-hover:scale-100 transition-all duration-150">
+            <PlayIcon size={18} filled />
+          </span>
+        </span>
+
         {item.watched && (
           <span className="absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#388E3C] text-[#FAFAFF]">
             <CheckIcon size={11} />
             <span>Watched</span>
           </span>
         )}
-      </a>
+      </button>
 
       {/* Card Body */}
       <div className="p-3.5 flex-1 flex flex-col">

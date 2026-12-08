@@ -5,6 +5,7 @@ import {
   BookmarkIcon,
   ChevronDownIcon,
   EditIcon,
+  PlayIcon,
   PlusIcon,
   TrashIcon,
 } from '../../components/icons/Icons'
@@ -21,7 +22,12 @@ import type {
 import { PlaylistDialog } from './PlaylistDialog'
 import { WatchLaterCard } from './WatchLaterCard'
 import { WatchLaterItemDialog } from './WatchLaterItemDialog'
-import { DEFAULT_CATEGORIES } from './watchLaterUtils'
+import { WatchLaterPlayerDialog } from './WatchLaterPlayerDialog'
+import {
+  DEFAULT_CATEGORIES,
+  isPortraitMedia,
+  type WatchLaterFormatFilter,
+} from './watchLaterUtils'
 
 interface WatchLaterViewProps {
   sharedUrl?: string | null
@@ -172,8 +178,14 @@ export function WatchLaterView({
   const [platformFilter, setPlatformFilter] = useState<
     WatchLaterPlatform | 'all'
   >('all')
+  const [formatFilter, setFormatFilter] =
+    useState<WatchLaterFormatFilter>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [customCategories, setCustomCategories] = useState<string[]>([])
+
+  const [playerQueueIds, setPlayerQueueIds] = useState<string[]>([])
+  const [playerIndex, setPlayerIndex] = useState(0)
+  const [playerOpen, setPlayerOpen] = useState(false)
 
   const [itemDialogOpen, setItemDialogOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<WatchLaterItem | null>(null)
@@ -255,6 +267,11 @@ export function WatchLaterView({
       if (platformFilter !== 'all' && item.platform !== platformFilter) {
         return false
       }
+      if (formatFilter !== 'all') {
+        const portrait = isPortraitMedia(item.platform, item.url)
+        if (formatFilter === 'shortform' && !portrait) return false
+        if (formatFilter === 'videos' && portrait) return false
+      }
       if (q) {
         const hay =
           `${item.title} ${item.note ?? ''} ${item.category}`.toLowerCase()
@@ -267,8 +284,35 @@ export function WatchLaterView({
     selectedCategory,
     selectedPlaylistId,
     platformFilter,
+    formatFilter,
     searchQuery,
   ])
+
+  const filteredUnwatched = useMemo(
+    () => filteredItems.filter((item) => !item.watched),
+    [filteredItems],
+  )
+
+  const itemById = useMemo(() => {
+    const map = new Map<string, WatchLaterItem>()
+    for (const item of items) map.set(item.id, item)
+    return map
+  }, [items])
+
+  const playerQueue = useMemo(
+    () =>
+      playerQueueIds
+        .map((id) => itemById.get(id))
+        .filter((item): item is WatchLaterItem => Boolean(item)),
+    [playerQueueIds, itemById],
+  )
+
+  function openPlayerForItems(queueItems: WatchLaterItem[], startIndex = 0) {
+    if (queueItems.length === 0) return
+    setPlayerQueueIds(queueItems.map((i) => i.id))
+    setPlayerIndex(Math.max(0, Math.min(startIndex, queueItems.length - 1)))
+    setPlayerOpen(true)
+  }
 
   const unwatchedCount = useMemo(
     () => items.filter((i) => !i.watched).length,
@@ -349,7 +393,17 @@ export function WatchLaterView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {filteredUnwatched.length > 0 && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => openPlayerForItems(filteredUnwatched, 0)}
+            >
+              <PlayIcon size={13} filled />
+              <span>Play Unwatched ({filteredUnwatched.length})</span>
+            </Button>
+          )}
           <Button
             variant="secondary"
             size="sm"
@@ -418,6 +472,33 @@ export function WatchLaterView({
             align="right"
             className="w-28 sm:w-36 shrink-0"
           />
+        </div>
+
+        {/* Format segmented filter */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-medium text-[#575754] mr-1">
+            Format:
+          </span>
+          {(
+            [
+              { value: 'all', label: 'All' },
+              { value: 'videos', label: 'Videos' },
+              { value: 'shortform', label: 'Shorts & Reels' },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => setFormatFilter(opt.value)}
+              className={`px-2.5 py-1 rounded-[6px] text-xs font-medium transition-colors cursor-pointer ${
+                formatFilter === opt.value
+                  ? 'bg-[#1C1C1C] text-[#FAFAFF]'
+                  : 'bg-[#EEF0F2] text-[#575754] hover:text-[#1C1C1C]'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
         </div>
 
         {/* Playlists row */}
@@ -505,13 +586,14 @@ export function WatchLaterView({
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredItems.map((item) => (
+          {filteredItems.map((item, idx) => (
             <WatchLaterCard
               key={item.id}
               item={item}
               playlist={
                 item.playlistId ? playlistMap.get(item.playlistId) : undefined
               }
+              onPlay={() => openPlayerForItems(filteredItems, idx)}
               onToggleWatched={() => void toggleWatched(item)}
               onEdit={() => {
                 setEditingItem(item)
@@ -523,6 +605,16 @@ export function WatchLaterView({
           ))}
         </div>
       )}
+
+      {/* In-App Video / Shorts / Reels Player */}
+      <WatchLaterPlayerDialog
+        open={playerOpen}
+        onOpenChange={setPlayerOpen}
+        queue={playerQueue}
+        currentIndex={playerIndex}
+        onSelectIndex={setPlayerIndex}
+        playlistMap={playlistMap}
+      />
 
       {/* Save / Edit Video or Reel Dialog */}
       <WatchLaterItemDialog

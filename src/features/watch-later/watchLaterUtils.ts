@@ -1,3 +1,4 @@
+import { parseWatchLaterUrl } from '../../lib/watchLaterMeta'
 import type { WatchLaterPlatform } from '../../types/domain'
 
 export const DEFAULT_CATEGORIES = [
@@ -8,6 +9,8 @@ export const DEFAULT_CATEGORIES = [
   'Inspiration',
   'Entertainment',
 ]
+
+export type WatchLaterFormatFilter = 'all' | 'videos' | 'shortform'
 
 export const inputClass =
   'w-full h-10 px-3 text-sm text-[#1C1C1C] bg-[#EEF0F2] border border-[#DADDD8] rounded-[6px] placeholder:text-[#575754]/70 focus:bg-[#FAFAFF] focus:border-[#1C1C1C] focus:outline-none transition-colors duration-100'
@@ -20,4 +23,36 @@ export function isPortraitMedia(
   url: string,
 ): boolean {
   return platform === 'instagram' || /\/shorts\//i.test(url)
+}
+
+export function getWatchLaterMediaKind(
+  platform: WatchLaterPlatform,
+  url: string,
+): 'video' | 'short' | 'reel' {
+  if (platform === 'instagram') return 'reel'
+  return /\/shorts\//i.test(url) ? 'short' : 'video'
+}
+
+export function getYouTubeEmbedUrl(url: string, autoplay = true): string | null {
+  const parsed = parseWatchLaterUrl(url)
+  if (!parsed || parsed.platform !== 'youtube' || !parsed.videoId) return null
+
+  const params = new URLSearchParams({
+    autoplay: autoplay ? '1' : '0',
+    rel: '0',
+    playsinline: '1',
+    enablejsapi: '1',
+  })
+  if (typeof window !== 'undefined') {
+    params.set('origin', window.location.origin)
+  }
+  return `https://www.youtube-nocookie.com/embed/${parsed.videoId}?${params.toString()}`
+}
+
+export function getInstagramEmbedUrl(url: string): string | null {
+  const match = url.match(/instagram\.com\/(reel|reels|p|tv)\/([^/?#]+)/i)
+  if (!match) return null
+  const kind = match[1].toLowerCase() === 'reels' ? 'reel' : match[1].toLowerCase()
+  const shortcode = match[2]
+  return `https://www.instagram.com/${kind}/${shortcode}/embed/`
 }

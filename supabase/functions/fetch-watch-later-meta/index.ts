@@ -20,6 +20,7 @@ interface WatchLaterMetaPayload {
   title: string
   thumbnailUrl?: string
   duration?: string
+  videoUrl?: string
   partial?: boolean
 }
 
@@ -336,10 +337,12 @@ function extractInstagramFromHtml(html: string): {
   title: string
   thumbnailUrl?: string
   duration?: string
+  videoUrl?: string
 } {
   let title = ''
   let thumbnailUrl: string | undefined
   let duration: string | undefined
+  let videoUrl: string | undefined
 
   // 1. OpenGraph / Twitter meta tags
   const ogTitle =
@@ -403,19 +406,35 @@ function extractInstagramFromHtml(html: string): {
     duration = formatDurationSeconds(Math.round(Number(rawDuration)))
   }
 
+  const rawVideo =
+    extractMeta(html, 'og:video:secure_url') ??
+    extractMeta(html, 'og:video') ??
+    html.match(/"video_url"\s*:\s*"([^"]+)"/)?.[1] ??
+    html.match(/"playback_url"\s*:\s*"([^"]+)"/)?.[1] ??
+    html.match(/"video_versions"\s*:\s*\[\s*\{[^}]*"url"\s*:\s*"([^"]+)"/)?.[1]
+  if (rawVideo) {
+    const cleanedVideo = decodeHtmlEntities(unescapeJsonString(rawVideo))
+    if (/^https?:\/\//i.test(cleanedVideo)) {
+      videoUrl = cleanedVideo
+    }
+  }
+
   return {
     title: title.slice(0, 200),
     thumbnailUrl,
     duration,
+    videoUrl,
   }
 }
 
 async function fetchInstagramMeta(
   canonicalUrl: string,
+  includeStream = false,
 ): Promise<WatchLaterMetaPayload> {
   let title = ''
   let thumbnailUrl: string | undefined
   let duration: string | undefined
+  let videoUrl: string | undefined
 
   const match = canonicalUrl.match(/instagram\.com\/(reel|p|tv)\/([^/?#]+)/i)
   const kind = match?.[1]?.toLowerCase() ?? 'reel'
@@ -441,20 +460,22 @@ async function fetchInstagramMeta(
         if (extracted.title) title = extracted.title
         if (extracted.thumbnailUrl) thumbnailUrl = extracted.thumbnailUrl
         if (extracted.duration) duration = extracted.duration
+        if (extracted.videoUrl) videoUrl = extracted.videoUrl
       }
     } catch {
       // Fall through to crawler UA fetch
     }
   }
 
-  // Strategy 2: Crawler User-Agents on canonicalUrl (often receive SSR og:title / og:image)
-  if (!title || !thumbnailUrl) {
+  // Strategy 2: Crawler User-Agents on canonicalUrl (often receive SSR og:title / og:image / og:video)
+  const needsMore = !title || !thumbnailUrl || (includeStream && !videoUrl)
+  if (needsMore) {
     const crawlerAgents = [
       'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
       'WhatsApp/2.23.20.0',
     ]
     for (const ua of crawlerAgents) {
-      if (title && thumbnailUrl) break
+      if (title && thumbnailUrl && (!includeStream || videoUrl)) break
       try {
         const res = await fetch(canonicalUrl, {
           headers: {
@@ -470,6 +491,7 @@ async function fetchInstagramMeta(
           thumbnailUrl = extracted.thumbnailUrl
         }
         if (!duration && extracted.duration) duration = extracted.duration
+        if (!videoUrl && extracted.videoUrl) videoUrl = extracted.videoUrl
       } catch {
         // Try next agent
       }
@@ -490,8 +512,60 @@ async function fetchInstagramMeta(
     title,
     thumbnailUrl,
     duration,
+    ...(includeStream && videoUrl ? { videoUrl } : {}),
     partial: !title || !thumbnailUrl,
   }
+}
+
+function isAllowedInstagramCdnHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase()
+  return (
+    lower.endsWith('.cdninstagram.com') ||
+    lower === 'cdninstagram.com' ||
+    lower.endsWith('.fbcdn.net') ||
+    lower === 'fbcdn.net'
+  )
+}
+
+async function handleVideoProxy(req: Request, targetUrl: string): Promise<Response> {
+  let parsed: URL
+  try {
+    parsed = new URL(targetUrl)
+  } catch {
+    return new Response('Invalid proxy url', { status: 400, headers: corsHeaders })
+  }
+
+  if (parsed.protocol !== 'https:' || !isAllowedInstagramCdnHost(parsed.hostname)) {
+    return new Response('Forbidden host', { status: 403, headers: corsHeaders })
+  }
+
+  const upstreamHeaders: Record<string, string> = {
+    'User-Agent':
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+    Referer: 'https://www.instagram.com/',
+  }
+  const range = req.headers.get('range')
+  if (range) upstreamHeaders['Range'] = range
+
+  const upstream = await fetch(parsed.toString(), { headers: upstreamHeaders })
+  if (!upstream.ok && upstream.status !== 206) {
+    return new Response('Upstream error', { status: upstream.status, headers: corsHeaders })
+  }
+
+  const headers = new Headers(corsHeaders)
+  headers.set('Cross-Origin-Resource-Policy', 'cross-origin')
+  headers.set('Content-Type', upstream.headers.get('content-type') ?? 'video/mp4')
+  const contentLength = upstream.headers.get('content-length')
+  if (contentLength) headers.set('Content-Length', contentLength)
+  const contentRange = upstream.headers.get('content-range')
+  if (contentRange) headers.set('Content-Range', contentRange)
+  const acceptRanges = upstream.headers.get('accept-ranges')
+  if (acceptRanges) headers.set('Accept-Ranges', acceptRanges)
+
+  return new Response(upstream.body, {
+    status: upstream.status,
+    headers,
+  })
 }
 
 serve(async (req) => {
@@ -499,8 +573,27 @@ serve(async (req) => {
     return new Response('ok', { headers: corsHeaders })
   }
 
+  if (req.method === 'GET') {
+    const reqUrl = new URL(req.url)
+    const proxyTarget = reqUrl.searchParams.get('proxy')
+    if (!proxyTarget) {
+      return new Response('Missing proxy parameter', {
+        status: 400,
+        headers: corsHeaders,
+      })
+    }
+    try {
+      return await handleVideoProxy(req, proxyTarget)
+    } catch {
+      return new Response('Proxy failed', { status: 502, headers: corsHeaders })
+    }
+  }
+
   try {
-    const { url } = (await req.json()) as { url?: string }
+    const { url, includeStream } = (await req.json()) as {
+      url?: string
+      includeStream?: boolean
+    }
     if (!url) {
       return new Response(JSON.stringify({ error: 'Missing url' }), {
         status: 400,
@@ -522,7 +615,7 @@ serve(async (req) => {
     const payload =
       parsed.platform === 'youtube' && parsed.videoId
         ? await fetchYouTubeMeta(parsed.url, parsed.videoId)
-        : await fetchInstagramMeta(parsed.url)
+        : await fetchInstagramMeta(parsed.url, Boolean(includeStream))
 
     return new Response(JSON.stringify(payload), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
