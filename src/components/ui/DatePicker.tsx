@@ -11,6 +11,10 @@ import {
   subMonths,
 } from 'date-fns'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  computeFloatingPosition,
+  type FloatingPosition,
+} from '../../lib/floatingPosition'
 import { CalendarIcon } from '../icons/Icons'
 
 interface DatePickerProps {
@@ -58,8 +62,7 @@ export function DatePicker({
   className = '',
 }: DatePickerProps) {
   const [open, setOpen] = useState(false)
-  const [openUpward, setOpenUpward] = useState(false)
-  const [alignRight, setAlignRight] = useState(align === 'right')
+  const [pos, setPos] = useState<FloatingPosition>({ top: 0, left: 0 })
   const [monthCursor, setMonthCursor] = useState<Date>(() => {
     try {
       return value ? startOfMonth(parseISO(value)) : startOfMonth(new Date())
@@ -69,9 +72,30 @@ export function DatePicker({
   })
 
   const containerRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const popoverRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!open) return
+
+    const panel = popoverRef.current
+    try {
+      panel?.showPopover?.()
+    } catch {
+      // Ignore if popover is already open or unsupported
+    }
+
+    function updatePosition() {
+      if (!triggerRef.current) return
+      const rect = triggerRef.current.getBoundingClientRect()
+      setPos(
+        computeFloatingPosition(rect, POPOVER_WIDTH, POPOVER_HEIGHT, {
+          align,
+        }),
+      )
+    }
+
+    updatePosition()
 
     function handlePointerDown(e: MouseEvent) {
       if (
@@ -91,11 +115,20 @@ export function DatePicker({
 
     document.addEventListener('mousedown', handlePointerDown)
     document.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('resize', updatePosition)
+    window.addEventListener('scroll', updatePosition, true)
     return () => {
+      try {
+        panel?.hidePopover?.()
+      } catch {
+        // Ignore if already hidden
+      }
       document.removeEventListener('mousedown', handlePointerDown)
       document.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('resize', updatePosition)
+      window.removeEventListener('scroll', updatePosition, true)
     }
-  }, [open])
+  }, [open, align])
 
   const days = useMemo(() => {
     const start = startOfWeek(startOfMonth(monthCursor), { weekStartsOn: 1 })
@@ -116,17 +149,13 @@ export function DatePicker({
         setMonthCursor(startOfMonth(new Date()))
       }
 
-      if (containerRef.current) {
-        const rect = containerRef.current.getBoundingClientRect()
-        const spaceBelow = window.innerHeight - rect.bottom
-        const spaceAbove = rect.top
-        setOpenUpward(spaceBelow < POPOVER_HEIGHT && spaceAbove > spaceBelow)
-
-        if (align === 'left') {
-          setAlignRight(rect.left + POPOVER_WIDTH > window.innerWidth - 12)
-        } else {
-          setAlignRight(rect.right - POPOVER_WIDTH >= 12)
-        }
+      if (triggerRef.current) {
+        const rect = triggerRef.current.getBoundingClientRect()
+        setPos(
+          computeFloatingPosition(rect, POPOVER_WIDTH, POPOVER_HEIGHT, {
+            align,
+          }),
+        )
       }
     }
     setOpen((prev) => !prev)
@@ -135,6 +164,7 @@ export function DatePicker({
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <button
+        ref={triggerRef}
         id={id}
         type="button"
         aria-haspopup="dialog"
@@ -154,13 +184,18 @@ export function DatePicker({
 
       {open && (
         <div
+          ref={popoverRef}
           role="dialog"
           aria-label="Date selector"
-          className={[
-            'absolute z-50 w-[264px] rounded-[10px] border border-[#DADDD8] bg-[#FAFAFF] p-3 shadow-[0_10px_28px_rgba(28,28,28,0.12)] surface-specular',
-            openUpward ? 'bottom-full mb-1.5' : 'top-full mt-1.5',
-            alignRight ? 'right-0' : 'left-0',
-          ].join(' ')}
+          {...({ popover: 'manual' } as Record<string, string>)}
+          style={{
+            position: 'fixed',
+            inset: 'auto',
+            margin: 0,
+            top: `${pos.top}px`,
+            left: `${pos.left}px`,
+          }}
+          className="z-[60] w-[264px] rounded-[10px] border border-[#DADDD8] bg-[#FAFAFF] p-3 shadow-[0_10px_28px_rgba(28,28,28,0.12)] surface-specular"
         >
           <div className="flex items-center justify-between gap-2 mb-2.5">
             <button

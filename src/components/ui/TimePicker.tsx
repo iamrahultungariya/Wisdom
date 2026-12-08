@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import {
+  computeFloatingPosition,
+  type FloatingPosition,
+} from '../../lib/floatingPosition'
 import { ScheduleIcon } from '../icons/Icons'
 
 interface TimePickerProps {
@@ -61,9 +65,10 @@ export function TimePicker({
 }: TimePickerProps) {
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState<'hour' | 'minute'>('hour')
-  const [openUpward, setOpenUpward] = useState(false)
-  const [alignRight, setAlignRight] = useState(false)
+  const [pos, setPos] = useState<FloatingPosition>({ top: 0, left: 0 })
   const containerRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const popoverRef = useRef<HTMLDivElement>(null)
   const minuteInputRef = useRef<HTMLInputElement>(null)
 
   const { hour24, minute, rawMinuteStr } = parse24h(value)
@@ -72,6 +77,21 @@ export function TimePicker({
 
   useEffect(() => {
     if (!open) return
+
+    const panel = popoverRef.current
+    try {
+      panel?.showPopover?.()
+    } catch {
+      // Ignore if popover is already open or unsupported
+    }
+
+    function updatePosition() {
+      if (!triggerRef.current) return
+      const rect = triggerRef.current.getBoundingClientRect()
+      setPos(computeFloatingPosition(rect, POPOVER_WIDTH, POPOVER_HEIGHT))
+    }
+
+    updatePosition()
 
     function handlePointerDown(e: MouseEvent) {
       if (
@@ -91,21 +111,27 @@ export function TimePicker({
 
     document.addEventListener('mousedown', handlePointerDown)
     document.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('resize', updatePosition)
+    window.addEventListener('scroll', updatePosition, true)
     return () => {
+      try {
+        panel?.hidePopover?.()
+      } catch {
+        // Ignore if already hidden
+      }
       document.removeEventListener('mousedown', handlePointerDown)
       document.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('resize', updatePosition)
+      window.removeEventListener('scroll', updatePosition, true)
     }
   }, [open])
 
   function handleToggle() {
     if (!open) {
       setMode('hour')
-      if (containerRef.current) {
-        const rect = containerRef.current.getBoundingClientRect()
-        const spaceBelow = window.innerHeight - rect.bottom
-        const spaceAbove = rect.top
-        setOpenUpward(spaceBelow < POPOVER_HEIGHT && spaceAbove > spaceBelow)
-        setAlignRight(rect.left + POPOVER_WIDTH > window.innerWidth - 12)
+      if (triggerRef.current) {
+        const rect = triggerRef.current.getBoundingClientRect()
+        setPos(computeFloatingPosition(rect, POPOVER_WIDTH, POPOVER_HEIGHT))
       }
     }
     setOpen((prev) => !prev)
@@ -148,6 +174,7 @@ export function TimePicker({
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <button
+        ref={triggerRef}
         id={id}
         type="button"
         aria-haspopup="dialog"
@@ -166,13 +193,18 @@ export function TimePicker({
 
       {open && (
         <div
+          ref={popoverRef}
           role="dialog"
           aria-label="Clock time selector"
-          className={[
-            'absolute z-50 w-[248px] rounded-[12px] border border-[#DADDD8] bg-[#FAFAFF] p-3 shadow-[0_12px_32px_rgba(28,28,28,0.14)] surface-specular',
-            openUpward ? 'bottom-full mb-1.5' : 'top-full mt-1.5',
-            alignRight ? 'right-0' : 'left-0',
-          ].join(' ')}
+          {...({ popover: 'manual' } as Record<string, string>)}
+          style={{
+            position: 'fixed',
+            inset: 'auto',
+            margin: 0,
+            top: `${pos.top}px`,
+            left: `${pos.left}px`,
+          }}
+          className="z-[60] w-[248px] rounded-[12px] border border-[#DADDD8] bg-[#FAFAFF] p-3 shadow-[0_12px_32px_rgba(28,28,28,0.14)] surface-specular"
         >
           {/* Digital Readout + Manual Minute Input + AM/PM Toggle */}
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#DADDD8]">
