@@ -1,2 +1,2 @@
 export const APP_VERSION =
-  typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'v0.8'
+  typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'v0.8.1'
