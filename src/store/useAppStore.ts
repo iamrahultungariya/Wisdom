@@ -6,9 +6,11 @@ interface AppUIState {
   activeModule: AppModule
   selectedDate: string
   accountFilter: AccountKind | 'all'
+  pendingWatchLaterPlayId: string | null
   setActiveModule: (module: AppModule) => void
   setSelectedDate: (isoDate: string) => void
   setAccountFilter: (filter: AccountKind | 'all') => void
+  setPendingWatchLaterPlayId: (id: string | null) => void
 }
 
 function getTodayIsoDate(): string {
@@ -25,10 +27,12 @@ export const useAppStore = create<AppUIState>()(
       activeModule: 'money',
       selectedDate: getTodayIsoDate(),
       accountFilter: 'all',
+      pendingWatchLaterPlayId: null,
 
       setActiveModule: (module) => set({ activeModule: module }),
       setSelectedDate: (isoDate) => set({ selectedDate: isoDate }),
       setAccountFilter: (filter) => set({ accountFilter: filter }),
+      setPendingWatchLaterPlayId: (id) => set({ pendingWatchLaterPlayId: id }),
     }),
     {
       name: 'wisdom-ui-state',

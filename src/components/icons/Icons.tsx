@@ -321,3 +321,52 @@ export function VolumeXIcon({ size = 16, ...props }: IconProps) {
     </svg>
   )
 }
+
+export function Volume1Icon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+    </svg>
+  )
+}
+
+export function PauseIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none" />
+      <rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
+export function MaximizeIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+      <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+      <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+      <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+    </svg>
+  )
+}
+
+export function MinimizeIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <path d="M8 3v3a2 2 0 0 1-2 2H3" />
+      <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
+      <path d="M3 16h3a2 2 0 0 1 2 2v3" />
+      <path d="M16 21v-3a2 2 0 0 1 2-2h3" />
+    </svg>
+  )
+}
+
+export function SearchIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.5-3.5" />
+    </svg>
+  )
+}

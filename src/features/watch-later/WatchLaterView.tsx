@@ -14,6 +14,7 @@ import { Button } from '../../components/ui/Button'
 import { ConfirmDeleteDialog } from '../../components/ui/ConfirmDeleteDialog'
 import { Select } from '../../components/ui/Select'
 import { db } from '../../db/dexie'
+import { useAppStore } from '../../store/useAppStore'
 import type {
   WatchLaterItem,
   WatchLaterPlatform,
@@ -37,6 +38,11 @@ const WatchLaterItemDialog = lazy(() =>
 const WatchLaterPlayerDialog = lazy(() =>
   import('./WatchLaterPlayerDialog').then((m) => ({
     default: m.WatchLaterPlayerDialog,
+  })),
+)
+const ScheduleWatchLaterDialog = lazy(() =>
+  import('./ScheduleWatchLaterDialog').then((m) => ({
+    default: m.ScheduleWatchLaterDialog,
   })),
 )
 
@@ -201,6 +207,7 @@ export function WatchLaterView({
   const [itemDialogOpen, setItemDialogOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<WatchLaterItem | null>(null)
   const [deletingItem, setDeletingItem] = useState<WatchLaterItem | null>(null)
+  const [schedulingItem, setSchedulingItem] = useState<WatchLaterItem | null>(null)
   const [prefillShare, setPrefillShare] = useState<{
     url: string
     title?: string
@@ -220,6 +227,20 @@ export function WatchLaterView({
       onConsumeShare?.()
     }
   }, [sharedUrl, sharedTitle, onConsumeShare])
+
+  const pendingPlayId = useAppStore((s) => s.pendingWatchLaterPlayId)
+  const setPendingPlayId = useAppStore((s) => s.setPendingWatchLaterPlayId)
+
+  useEffect(() => {
+    if (!pendingPlayId || items.length === 0) return
+    const idx = items.findIndex((it) => it.id === pendingPlayId)
+    if (idx >= 0) {
+      setPlayerQueueIds(items.map((it) => it.id))
+      setPlayerIndex(idx)
+      setPlayerOpen(true)
+    }
+    setPendingPlayId(null)
+  }, [pendingPlayId, items, setPendingPlayId])
 
   const categories = useMemo(() => {
     const set = new Set<string>([...DEFAULT_CATEGORIES, ...customCategories])
@@ -606,6 +627,7 @@ export function WatchLaterView({
               }
               onPlay={() => openPlayerForItems(filteredItems, idx)}
               onToggleWatched={() => void toggleWatched(item)}
+              onSchedule={() => setSchedulingItem(item)}
               onEdit={() => {
                 setEditingItem(item)
                 setPrefillShare(null)
@@ -627,6 +649,7 @@ export function WatchLaterView({
             currentIndex={playerIndex}
             onSelectIndex={setPlayerIndex}
             playlistMap={playlistMap}
+            onScheduleItem={(target) => setSchedulingItem(target)}
           />
         </Suspense>
       )}
@@ -667,6 +690,19 @@ export function WatchLaterView({
             defaultCategory={
               selectedCategory !== 'all' ? selectedCategory : 'General'
             }
+          />
+        </Suspense>
+      )}
+
+      {/* Schedule Watch Later Time-Block Dialog */}
+      {schedulingItem && (
+        <Suspense fallback={null}>
+          <ScheduleWatchLaterDialog
+            open={schedulingItem !== null}
+            onOpenChange={(nextOpen) => {
+              if (!nextOpen) setSchedulingItem(null)
+            }}
+            item={schedulingItem}
           />
         </Suspense>
       )}

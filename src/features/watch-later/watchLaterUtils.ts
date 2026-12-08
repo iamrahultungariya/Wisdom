@@ -39,6 +39,9 @@ export function getYouTubeEmbedUrl(url: string, autoplay = true): string | null 
 
   const params = new URLSearchParams({
     autoplay: autoplay ? '1' : '0',
+    controls: '0',
+    modestbranding: '1',
+    iv_load_policy: '3',
     rel: '0',
     playsinline: '1',
     enablejsapi: '1',

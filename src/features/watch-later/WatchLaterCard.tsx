@@ -5,6 +5,7 @@ import {
   EditIcon,
   InstagramIcon,
   PlayIcon,
+  ScheduleIcon,
   TrashIcon,
   YouTubeIcon,
 } from '../../components/icons/Icons'
@@ -18,6 +19,7 @@ interface WatchLaterCardProps {
   playlist?: WatchLaterPlaylist
   onPlay: () => void
   onToggleWatched: () => void
+  onSchedule: () => void
   onEdit: () => void
   onDelete: () => void
 }
@@ -27,6 +29,7 @@ export function WatchLaterCard({
   playlist,
   onPlay,
   onToggleWatched,
+  onSchedule,
   onEdit,
   onDelete,
 }: WatchLaterCardProps) {
@@ -175,6 +178,14 @@ export function WatchLaterCard({
           </div>
 
           <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={onSchedule}
+              title="Schedule time-block"
+              className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] text-[#575754] hover:text-[#1C1C1C] hover:bg-[#EEF0F2] transition-colors cursor-pointer"
+            >
+              <ScheduleIcon size={14} />
+            </button>
             <button
               type="button"
               onClick={onEdit}

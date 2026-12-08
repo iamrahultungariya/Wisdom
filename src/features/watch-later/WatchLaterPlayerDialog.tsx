@@ -9,6 +9,7 @@ import {
   ChevronRightIcon,
   CloseIcon,
   InstagramIcon,
+  ScheduleIcon,
   YouTubeIcon,
 } from '../../components/icons/Icons'
 import { Badge } from '../../components/ui/Badge'
@@ -16,7 +17,10 @@ import { Button } from '../../components/ui/Button'
 import { db } from '../../db/dexie'
 import type { WatchLaterItem, WatchLaterPlaylist } from '../../types/domain'
 import { InstagramReelPlayer } from './InstagramReelPlayer'
-import { YouTubeEmbedPlayer } from './YouTubeEmbedPlayer'
+import {
+  YouTubeEmbedPlayer,
+  type YouTubePlayerHandle,
+} from './YouTubeEmbedPlayer'
 import {
   getWatchLaterMediaKind,
   isPortraitMedia,
@@ -30,6 +34,7 @@ interface WatchLaterPlayerDialogProps {
   currentIndex: number
   onSelectIndex: (index: number) => void
   playlistMap: Map<string, WatchLaterPlaylist>
+  onScheduleItem?: (item: WatchLaterItem) => void
 }
 
 export function WatchLaterPlayerDialog({
@@ -39,6 +44,7 @@ export function WatchLaterPlayerDialog({
   currentIndex,
   onSelectIndex,
   playlistMap,
+  onScheduleItem,
 }: WatchLaterPlayerDialogProps) {
   const item = queue[currentIndex] ?? null
   const [noteDraft, setNoteDraft] = useState('')
@@ -48,6 +54,7 @@ export function WatchLaterPlayerDialog({
   const [autoNext, setAutoNext] = useState(true)
   const saveTimerRef = useRef<number | null>(null)
   const lastSavedItemIdRef = useRef<string | null>(null)
+  const ytPlayerRef = useRef<YouTubePlayerHandle>(null)
 
   const hasPrev = currentIndex > 0
   const hasNext = currentIndex < queue.length - 1
@@ -110,25 +117,55 @@ export function WatchLaterPlayerDialog({
   useEffect(() => {
     if (!open) return
     function onKeyDown(e: KeyboardEvent) {
-      const tag = (e.target as HTMLElement | null)?.tagName
+      const target = e.target as HTMLElement | null
+      const tag = target?.tagName
       if (tag === 'TEXTAREA' || tag === 'INPUT') return
 
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      if (e.key === 'ArrowLeft') {
         if (hasPrev) {
           e.preventDefault()
           goPrev()
         }
-      } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        return
+      }
+      if (e.key === 'ArrowRight') {
         if (hasNext) {
           e.preventDefault()
           goNext()
         }
+        return
+      }
+
+      if (item?.platform !== 'youtube') return
+      const lower = e.key.toLowerCase()
+
+      if ((e.key === ' ' && tag !== 'BUTTON') || lower === 'k') {
+        e.preventDefault()
+        ytPlayerRef.current?.togglePlay()
+      } else if (lower === 'm') {
+        e.preventDefault()
+        ytPlayerRef.current?.toggleMute()
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault()
+        ytPlayerRef.current?.adjustVolume(5)
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault()
+        ytPlayerRef.current?.adjustVolume(-5)
+      } else if (lower === 'j') {
+        e.preventDefault()
+        ytPlayerRef.current?.seekBy(-10)
+      } else if (lower === 'l') {
+        e.preventDefault()
+        ytPlayerRef.current?.seekBy(10)
+      } else if (lower === 'f') {
+        e.preventDefault()
+        ytPlayerRef.current?.toggleFullscreen()
       }
     }
 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, hasPrev, hasNext, goPrev, goNext])
+  }, [open, hasPrev, hasNext, goPrev, goNext, item?.platform])
 
   async function handleToggleWatched(advanceAfter = false) {
     if (!item) return
@@ -263,7 +300,9 @@ export function WatchLaterPlayerDialog({
                     <div className="flex flex-col items-center gap-3">
                       {item.platform === 'youtube' ? (
                         <YouTubeEmbedPlayer
+                          ref={ytPlayerRef}
                           key={item.id}
+                          videoId={item.id}
                           url={item.url}
                           title={item.title}
                           isPortrait={isPortrait}
@@ -366,6 +405,17 @@ export function WatchLaterPlayerDialog({
                             <span>
                               {item.watched ? 'Watched' : 'Mark Watched'}
                             </span>
+                          </Button>
+                        )}
+                        {onScheduleItem && (
+                          <Button
+                            variant="secondary"
+                            size="md"
+                            onClick={() => onScheduleItem(item)}
+                            className="w-full justify-center"
+                          >
+                            <ScheduleIcon size={14} />
+                            <span>Schedule Time-Block</span>
                           </Button>
                         )}
                       </div>

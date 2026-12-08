@@ -14,9 +14,11 @@ import {
   PostsIcon,
   RefreshIcon,
   ScheduleIcon,
+  SearchIcon,
   UserIcon,
   YouTubeIcon,
 } from '../icons/Icons'
+import { CommandPalette } from '../ui/CommandPalette'
 
 interface AppShellProps {
   children: ReactNode
@@ -201,6 +203,18 @@ export function AppShell({
   const activeModule = useAppStore((s) => s.activeModule)
   const setActiveModule = useAppStore((s) => s.setActiveModule)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [commandOpen, setCommandOpen] = useState(false)
+
+  useEffect(() => {
+    function onGlobalKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setCommandOpen((v) => !v)
+      }
+    }
+    window.addEventListener('keydown', onGlobalKeyDown)
+    return () => window.removeEventListener('keydown', onGlobalKeyDown)
+  }, [])
 
   const isMoreActive = MOBILE_MORE_NAV.some((item) => item.id === activeModule)
 
@@ -260,11 +274,27 @@ export function AppShell({
             </nav>
           </div>
 
-          <HeaderActions
-            syncStatus={syncStatus}
-            user={user}
-            onOpenSignIn={onOpenSignIn}
-          />
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setCommandOpen(true)}
+              aria-label="Open command palette"
+              title="Search & quick jump (Ctrl+K)"
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 text-xs font-medium text-[#575754] hover:text-[#1C1C1C] bg-[#EEF0F2] hover:bg-[#ECEBE4] border border-[#DADDD8] rounded-[6px] transition-colors cursor-pointer"
+            >
+              <SearchIcon size={13} />
+              <span className="hidden md:inline">Search</span>
+              <kbd className="hidden sm:inline-flex items-center px-1 py-0.5 rounded-[4px] text-[10px] font-medium bg-[#FAFAFF] text-[#575754] border border-[#DADDD8]">
+                ⌘K
+              </kbd>
+            </button>
+
+            <HeaderActions
+              syncStatus={syncStatus}
+              user={user}
+              onOpenSignIn={onOpenSignIn}
+            />
+          </div>
         </div>
       </header>
 
@@ -365,6 +395,7 @@ export function AppShell({
 
       {/* Full-app centered streak celebration */}
       <StreakCelebrationOverlay />
+      <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} />
     </div>
   )
 }
