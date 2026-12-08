@@ -274,8 +274,6 @@ export function WatchLaterPlayerDialog({
                           key={item.id}
                           url={item.url}
                           title={item.title}
-                          thumbnailUrl={item.thumbnailUrl}
-                          onEnded={handlePlaybackEnded}
                         />
                       )}
 

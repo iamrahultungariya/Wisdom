@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
   BookmarkIcon,
@@ -19,15 +19,26 @@ import type {
   WatchLaterPlatform,
   WatchLaterPlaylist,
 } from '../../types/domain'
-import { PlaylistDialog } from './PlaylistDialog'
 import { WatchLaterCard } from './WatchLaterCard'
-import { WatchLaterItemDialog } from './WatchLaterItemDialog'
-import { WatchLaterPlayerDialog } from './WatchLaterPlayerDialog'
 import {
   DEFAULT_CATEGORIES,
   isPortraitMedia,
   type WatchLaterFormatFilter,
 } from './watchLaterUtils'
+
+const PlaylistDialog = lazy(() =>
+  import('./PlaylistDialog').then((m) => ({ default: m.PlaylistDialog })),
+)
+const WatchLaterItemDialog = lazy(() =>
+  import('./WatchLaterItemDialog').then((m) => ({
+    default: m.WatchLaterItemDialog,
+  })),
+)
+const WatchLaterPlayerDialog = lazy(() =>
+  import('./WatchLaterPlayerDialog').then((m) => ({
+    default: m.WatchLaterPlayerDialog,
+  })),
+)
 
 interface WatchLaterViewProps {
   sharedUrl?: string | null
@@ -607,46 +618,58 @@ export function WatchLaterView({
       )}
 
       {/* In-App Video / Shorts / Reels Player */}
-      <WatchLaterPlayerDialog
-        open={playerOpen}
-        onOpenChange={setPlayerOpen}
-        queue={playerQueue}
-        currentIndex={playerIndex}
-        onSelectIndex={setPlayerIndex}
-        playlistMap={playlistMap}
-      />
+      {playerOpen && (
+        <Suspense fallback={null}>
+          <WatchLaterPlayerDialog
+            open={playerOpen}
+            onOpenChange={setPlayerOpen}
+            queue={playerQueue}
+            currentIndex={playerIndex}
+            onSelectIndex={setPlayerIndex}
+            playlistMap={playlistMap}
+          />
+        </Suspense>
+      )}
 
       {/* Save / Edit Video or Reel Dialog */}
-      <WatchLaterItemDialog
-        open={itemDialogOpen}
-        onOpenChange={(nextOpen) => {
-          setItemDialogOpen(nextOpen)
-          if (!nextOpen) setPrefillShare(null)
-        }}
-        initialItem={editingItem}
-        prefillShare={prefillShare}
-        categories={categories}
-        onCreateCategory={handleAddCategory}
-        playlists={playlists}
-        defaultCategory={
-          selectedCategory !== 'all' ? selectedCategory : 'General'
-        }
-        defaultPlaylistId={
-          selectedPlaylistId !== 'all' ? selectedPlaylistId : ''
-        }
-      />
+      {itemDialogOpen && (
+        <Suspense fallback={null}>
+          <WatchLaterItemDialog
+            open={itemDialogOpen}
+            onOpenChange={(nextOpen) => {
+              setItemDialogOpen(nextOpen)
+              if (!nextOpen) setPrefillShare(null)
+            }}
+            initialItem={editingItem}
+            prefillShare={prefillShare}
+            categories={categories}
+            onCreateCategory={handleAddCategory}
+            playlists={playlists}
+            defaultCategory={
+              selectedCategory !== 'all' ? selectedCategory : 'General'
+            }
+            defaultPlaylistId={
+              selectedPlaylistId !== 'all' ? selectedPlaylistId : ''
+            }
+          />
+        </Suspense>
+      )}
 
       {/* Create / Edit Playlist Dialog */}
-      <PlaylistDialog
-        open={playlistDialogOpen}
-        onOpenChange={setPlaylistDialogOpen}
-        initialPlaylist={editingPlaylist}
-        categories={categories}
-        onCreateCategory={handleAddCategory}
-        defaultCategory={
-          selectedCategory !== 'all' ? selectedCategory : 'General'
-        }
-      />
+      {playlistDialogOpen && (
+        <Suspense fallback={null}>
+          <PlaylistDialog
+            open={playlistDialogOpen}
+            onOpenChange={setPlaylistDialogOpen}
+            initialPlaylist={editingPlaylist}
+            categories={categories}
+            onCreateCategory={handleAddCategory}
+            defaultCategory={
+              selectedCategory !== 'all' ? selectedCategory : 'General'
+            }
+          />
+        </Suspense>
+      )}
 
       {/* Delete Item Confirmation */}
       <ConfirmDeleteDialog

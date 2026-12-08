@@ -45,6 +45,7 @@ export default defineConfig({
         share_target: {
           action: '/share-target',
           method: 'GET',
+          enctype: 'application/x-www-form-urlencoded',
           params: {
             title: 'share_title',
             text: 'share_text',
@@ -58,4 +59,34 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor-react',
+              test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              priority: 30,
+            },
+            {
+              name: 'vendor-motion',
+              test: /node_modules[\\/]framer-motion[\\/]/,
+              priority: 25,
+            },
+            {
+              name: 'vendor-supabase',
+              test: /node_modules[\\/]@supabase[\\/]/,
+              priority: 25,
+            },
+            {
+              name: 'vendor-data',
+              test: /node_modules[\\/](@tanstack|dexie|dexie-react-hooks|zustand|zod|date-fns)[\\/]/,
+              priority: 20,
+            },
+          ],
+        },
+      },
+    },
+  },
 })

@@ -1,19 +1,57 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { domAnimation, LazyMotion, MotionConfig } from 'framer-motion'
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Toaster } from 'sonner'
 import { AppShell } from './components/layout/AppShell'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
-import { AuthPage } from './features/auth/AuthPage'
 import { useAuth } from './features/auth/useAuth'
-import { CalendarView } from './features/calendar/CalendarView'
-import { MoneyView } from './features/money/MoneyView'
-import { PostsView } from './features/posts/PostsView'
-import { ProfileView } from './features/profile/ProfileView'
-import { ScheduleView } from './features/schedule/ScheduleView'
-import { WatchLaterView } from './features/watch-later/WatchLaterView'
-import { YouTubeView } from './features/youtube/YouTubeView'
 import { useAppStore } from './store/useAppStore'
+
+const AuthPage = lazy(() =>
+  import('./features/auth/AuthPage').then((m) => ({ default: m.AuthPage })),
+)
+const CalendarView = lazy(() =>
+  import('./features/calendar/CalendarView').then((m) => ({
+    default: m.CalendarView,
+  })),
+)
+const MoneyView = lazy(() =>
+  import('./features/money/MoneyView').then((m) => ({ default: m.MoneyView })),
+)
+const PostsView = lazy(() =>
+  import('./features/posts/PostsView').then((m) => ({ default: m.PostsView })),
+)
+const ProfileView = lazy(() =>
+  import('./features/profile/ProfileView').then((m) => ({
+    default: m.ProfileView,
+  })),
+)
+const ScheduleView = lazy(() =>
+  import('./features/schedule/ScheduleView').then((m) => ({
+    default: m.ScheduleView,
+  })),
+)
+const WatchLaterView = lazy(() =>
+  import('./features/watch-later/WatchLaterView').then((m) => ({
+    default: m.WatchLaterView,
+  })),
+)
+const YouTubeView = lazy(() =>
+  import('./features/youtube/YouTubeView').then((m) => ({
+    default: m.YouTubeView,
+  })),
+)
+
+function ViewFallback() {
+  return (
+    <div className="min-h-[240px] flex items-center justify-center">
+      <div className="flex items-center gap-2 text-xs text-[#575754]">
+        <span className="h-2 w-2 rounded-full bg-[#1C1C1C] animate-pulse" />
+        <span>Loading view...</span>
+      </div>
+    </div>
+  )
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -159,26 +197,30 @@ export function App() {
                 </div>
               </div>
             ) : showAuthPage ? (
-              <AuthPage
-                verification={verification}
-                onClearVerification={clearVerification}
-                onContinueOffline={enableLocalOnlyMode}
-              />
+              <Suspense fallback={<ViewFallback />}>
+                <AuthPage
+                  verification={verification}
+                  onClearVerification={clearVerification}
+                  onContinueOffline={enableLocalOnlyMode}
+                />
+              </Suspense>
             ) : (
               <AppShell
                 syncStatus={syncStatus}
                 user={user}
                 onOpenSignIn={exitLocalOnlyMode}
               >
-                <ActiveWorkspace
-                  user={user}
-                  configured={configured}
-                  syncStatus={syncStatus}
-                  onOpenSignIn={exitLocalOnlyMode}
-                  onSignOut={signOut}
-                  sharedWatchLater={sharedWatchLater}
-                  onConsumeShare={handleConsumeShare}
-                />
+                <Suspense fallback={<ViewFallback />}>
+                  <ActiveWorkspace
+                    user={user}
+                    configured={configured}
+                    syncStatus={syncStatus}
+                    onOpenSignIn={exitLocalOnlyMode}
+                    onSignOut={signOut}
+                    sharedWatchLater={sharedWatchLater}
+                    onConsumeShare={handleConsumeShare}
+                  />
+                </Suspense>
               </AppShell>
             )}
             <Toaster
