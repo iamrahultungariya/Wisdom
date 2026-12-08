@@ -124,10 +124,10 @@ export function StreakBadge() {
 
           <p className="text-[11px] text-[#575754] tabular-nums truncate">
             {summary.todayTotal === 0
-              ? 'Add at least 1 task today & complete 40% to keep streak'
+              ? 'No tasks scheduled today · Streak active'
               : summary.todayQualified
-                ? `Today: ${summary.todayCompleted}/${summary.todayTotal} (${summary.todayPercent}%) · Goal met`
-                : `Today: ${summary.todayCompleted}/${summary.todayTotal} (${summary.todayPercent}%) · Complete ${summary.neededFor40} more for 40%`}
+                ? `Today: ${summary.todayCompleted}/${summary.todayTotal} completed · Streak active`
+                : `Today: ${summary.todayCompleted}/${summary.todayTotal} completed`}
           </p>
         </div>
       </div>

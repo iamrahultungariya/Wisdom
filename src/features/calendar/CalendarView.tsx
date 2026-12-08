@@ -155,6 +155,23 @@ export function CalendarView() {
 
   const todayIso = getTodayIso()
 
+  const monthStats = useMemo(() => {
+    let plans = 0
+    let payments = 0
+    let posts = 0
+    for (const day of calendarDays) {
+      if (!isSameMonth(day, monthCursor)) continue
+      const data = dayIndex.get(format(day, 'yyyy-MM-dd'))
+      if (!data) continue
+      for (const p of data.plans) {
+        if (p.kind === 'expected_payment') payments += 1
+        else plans += 1
+      }
+      posts += data.posts.length
+    }
+    return { plans, payments, posts }
+  }, [calendarDays, monthCursor, dayIndex])
+
   async function togglePlan(plan: CalendarPlan) {
     await db.calendarPlans.update(plan.id, { completed: !plan.completed })
   }
@@ -247,23 +264,13 @@ export function CalendarView() {
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setMonthCursor((d) => subMonths(d, 1))}
-          >
-            Prev
-          </Button>
+        <div className="flex items-center gap-2">
           <Button variant="secondary" size="sm" onClick={handleJumpToday}>
             Today
           </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setMonthCursor((d) => addMonths(d, 1))}
-          >
-            Next
+          <Button variant="primary" size="sm" onClick={openAddModal}>
+            <PlusIcon size={14} />
+            <span>Add Plan</span>
           </Button>
         </div>
       </div>
@@ -290,31 +297,77 @@ export function CalendarView() {
         aria-label="Month calendar"
         className="rounded-[12px] border border-[#DADDD8] bg-[#FAFAFF] overflow-hidden surface-specular"
       >
-        <div className="px-4 py-3 bg-[#EEF0F2] border-b border-[#DADDD8] flex items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold tracking-[-0.015em] text-[#1C1C1C]">
-            {format(monthCursor, 'MMMM yyyy')}
-          </h2>
+        <div className="px-4 py-3 bg-[#EEF0F2] border-b border-[#DADDD8] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="inline-flex items-center rounded-[6px] border border-[#DADDD8] bg-[#FAFAFF] p-0.5">
+              <button
+                type="button"
+                aria-label="Previous month"
+                onClick={() => setMonthCursor((d) => subMonths(d, 1))}
+                className="h-6 w-6 inline-flex items-center justify-center rounded-[4px] text-[#575754] hover:text-[#1C1C1C] hover:bg-[#EEF0F2] transition-colors cursor-pointer"
+              >
+                <span aria-hidden="true" className="text-xs font-semibold">
+                  ‹
+                </span>
+              </button>
+              <button
+                type="button"
+                aria-label="Next month"
+                onClick={() => setMonthCursor((d) => addMonths(d, 1))}
+                className="h-6 w-6 inline-flex items-center justify-center rounded-[4px] text-[#575754] hover:text-[#1C1C1C] hover:bg-[#EEF0F2] transition-colors cursor-pointer"
+              >
+                <span aria-hidden="true" className="text-xs font-semibold">
+                  ›
+                </span>
+              </button>
+            </div>
+            <h2 className="text-sm font-semibold tracking-[-0.015em] text-[#1C1C1C]">
+              {format(monthCursor, 'MMMM yyyy')}
+            </h2>
+            {(monthStats.plans > 0 ||
+              monthStats.payments > 0 ||
+              monthStats.posts > 0) && (
+              <span className="hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#FAFAFF] border border-[#DADDD8] text-[10px] font-medium text-[#575754] tabular-nums">
+                {monthStats.plans > 0 && <span>{monthStats.plans} plans</span>}
+                {monthStats.payments > 0 && (
+                  <span>
+                    {monthStats.plans > 0 ? '· ' : ''}
+                    {monthStats.payments} pay
+                  </span>
+                )}
+                {monthStats.posts > 0 && (
+                  <span>
+                    {monthStats.plans > 0 || monthStats.payments > 0 ? '· ' : ''}
+                    {monthStats.posts} posts
+                  </span>
+                )}
+              </span>
+            )}
+          </div>
           <div className="hidden sm:flex items-center gap-3 text-[11px] text-[#575754]">
-            <span className="inline-flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" />
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-[#1D4ED8]" />
               Plan
             </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#15803D]" />
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-[#15803D]" />
               Payment
             </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#B45309]" />
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-[#B45309]" />
               Post
             </span>
           </div>
         </div>
 
         <div className="grid grid-cols-7 border-b border-[#DADDD8] bg-[#EEF0F2]/50">
-          {WEEKDAYS.map((day) => (
+          {WEEKDAYS.map((day, idx) => (
             <div
               key={day}
-              className="py-2 text-center text-[11px] font-medium text-[#575754] border-r last:border-r-0 border-[#DADDD8]"
+              className={[
+                'py-2 text-center text-[11px] font-medium border-r last:border-r-0 border-[#DADDD8]',
+                idx >= 5 ? 'text-[#575754]/80' : 'text-[#575754]',
+              ].join(' ')}
             >
               {day}
             </div>
@@ -322,11 +375,12 @@ export function CalendarView() {
         </div>
 
         <div className="grid grid-cols-7">
-          {calendarDays.map((day) => {
+          {calendarDays.map((day, idx) => {
             const iso = format(day, 'yyyy-MM-dd')
             const inMonth = isSameMonth(day, monthCursor)
             const isSelected = iso === selectedDate
             const isToday = iso === todayIso
+            const isWeekend = idx % 7 >= 5
             const data = dayIndex.get(iso)
             const hasPayment = data?.plans.some(
               (p) => p.kind === 'expected_payment',
@@ -337,19 +391,56 @@ export function CalendarView() {
             const hasPost = (data?.posts.length ?? 0) > 0
             const blockCount = data?.blocks.length ?? 0
 
+            const previewItems: Array<{
+              id: string
+              label: string
+              dotClass: string
+              bgClass: string
+              done?: boolean
+            }> = []
+            if (data) {
+              for (const p of data.plans) {
+                previewItems.push({
+                  id: p.id,
+                  label: p.title,
+                  dotClass:
+                    p.kind === 'expected_payment'
+                      ? 'bg-[#15803D]'
+                      : 'bg-[#1D4ED8]',
+                  bgClass:
+                    p.kind === 'expected_payment'
+                      ? 'bg-[#15803D]/10 text-[#15803D]'
+                      : 'bg-[#1D4ED8]/10 text-[#1D4ED8]',
+                  done: p.completed,
+                })
+              }
+              for (const post of data.posts) {
+                previewItems.push({
+                  id: post.id,
+                  label: post.title,
+                  dotClass: 'bg-[#B45309]',
+                  bgClass: 'bg-[#B45309]/10 text-[#B45309]',
+                })
+              }
+            }
+            const visiblePreview = previewItems.slice(0, 2)
+            const extraCount = Math.max(0, previewItems.length - 2)
+
             return (
               <button
                 key={iso}
                 type="button"
                 onClick={() => setSelectedDate(iso)}
                 className={[
-                  'min-h-[64px] sm:min-h-[78px] p-2 text-left border-b border-r border-[#DADDD8] [&:nth-child(7n)]:border-r-0',
-                  'flex flex-col justify-between transition-colors duration-100 cursor-pointer',
+                  'min-h-[68px] sm:min-h-[96px] p-1.5 sm:p-2 text-left border-b border-r border-[#DADDD8] [&:nth-child(7n)]:border-r-0',
+                  'flex flex-col justify-between transition-colors duration-100 cursor-pointer relative',
                   isSelected
-                    ? 'bg-[#ECEBE4]'
+                    ? 'bg-[#ECEBE4]/85 ring-1 ring-inset ring-[#1C1C1C]'
                     : inMonth
-                      ? 'bg-[#FAFAFF] hover:bg-[#EEF0F2]/70'
-                      : 'bg-[#EEF0F2]/40 text-[#575754]/60 hover:bg-[#EEF0F2]/70',
+                      ? isWeekend
+                        ? 'bg-[#EEF0F2]/30 hover:bg-[#EEF0F2]/75'
+                        : 'bg-[#FAFAFF] hover:bg-[#EEF0F2]/70'
+                      : 'bg-[#EEF0F2]/45 text-[#575754]/55 hover:bg-[#EEF0F2]/70',
                 ].join(' ')}
               >
                 <div className="flex items-center justify-between gap-1 w-full">
@@ -357,25 +448,55 @@ export function CalendarView() {
                     className={[
                       'inline-flex items-center justify-center h-6 w-6 rounded-[6px] text-xs font-medium tabular-nums',
                       isToday
-                        ? 'bg-[#1C1C1C] text-[#FAFAFF]'
+                        ? 'bg-[#1C1C1C] text-[#FAFAFF] font-semibold'
                         : isSelected
                           ? 'text-[#1C1C1C] font-semibold'
                           : inMonth
                             ? 'text-[#1C1C1C]'
-                            : 'text-[#575754]/60',
+                            : 'text-[#575754]/55',
                     ].join(' ')}
                   >
                     {format(day, 'd')}
                   </span>
 
                   {blockCount > 0 && (
-                    <span className="text-[10px] text-[#575754] tabular-nums">
-                      {blockCount}b
+                    <span
+                      title={`${blockCount} schedule task${blockCount === 1 ? '' : 's'}`}
+                      className="px-1.5 py-0.2 rounded-[4px] bg-[#EEF0F2] border border-[#DADDD8] text-[9px] font-medium text-[#575754] tabular-nums"
+                    >
+                      {blockCount}t
                     </span>
                   )}
                 </div>
 
-                <div className="flex items-center gap-1 mt-1">
+                {/* Desktop/Tablet compact event chips */}
+                {visiblePreview.length > 0 && (
+                  <div className="hidden sm:flex flex-col gap-0.5 mt-1 w-full min-w-0">
+                    {visiblePreview.map((item) => (
+                      <div
+                        key={item.id}
+                        className={[
+                          'flex items-center gap-1 px-1 py-0.5 rounded-[4px] text-[10px] leading-tight font-medium truncate',
+                          item.bgClass,
+                          item.done ? 'opacity-60 line-through' : '',
+                        ].join(' ')}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full shrink-0 ${item.dotClass}`}
+                        />
+                        <span className="truncate">{item.label}</span>
+                      </div>
+                    ))}
+                    {extraCount > 0 && (
+                      <span className="text-[9px] font-medium text-[#575754] pl-1 tabular-nums">
+                        +{extraCount} more
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {/* Mobile indicator dots */}
+                <div className="flex sm:hidden items-center gap-1 mt-1">
                   {hasPlan && (
                     <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" />
                   )}

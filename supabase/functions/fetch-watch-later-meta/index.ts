@@ -129,6 +129,19 @@ function parseWatchLaterUrl(
     }
 
     if (host === 'instagram.com' || host === 'instagr.am') {
+      const segments = u.pathname.split('/').filter(Boolean)
+      const kind = segments[0]?.toLowerCase()
+      const shortcode = segments[1]
+      if (
+        (kind === 'reel' || kind === 'reels' || kind === 'p' || kind === 'tv') &&
+        shortcode
+      ) {
+        const canonicalKind = kind === 'reels' ? 'reel' : kind
+        return {
+          platform: 'instagram',
+          url: `https://www.instagram.com/${canonicalKind}/${shortcode}/`,
+        }
+      }
       return {
         platform: 'instagram',
         url: u.toString().split('?')[0],
@@ -262,60 +275,222 @@ async function fetchYouTubeMeta(
   }
 }
 
-async function fetchInstagramMeta(
-  canonicalUrl: string,
-): Promise<WatchLaterMetaPayload> {
+function cleanInstagramTitle(raw: string): string {
+  return raw
+    .replace(/^Instagram\s*$/i, '')
+    .replace(/\s*\|\s*Instagram$/i, '')
+    .replace(/^[^:]+on Instagram:\s*["“]?/i, (m) => {
+      const author = m.replace(/\s*on Instagram:.*$/i, '').trim()
+      return author ? `${author} — ` : ''
+    })
+    .replace(/["”]$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function unescapeJsonString(raw: string): string {
   try {
-    const res = await fetch(canonicalUrl, {
+    return JSON.parse(`"${raw.replace(/"/g, '\\"')}"`)
+  } catch {
+    return raw
+      .replace(/\\u0026/g, '&')
+      .replace(/\\u003c/g, '<')
+      .replace(/\\u003e/g, '>')
+      .replace(/\\\//g, '/')
+      .replace(/\\n/g, ' ')
+  }
+}
+
+function stripHtmlTags(html: string): string {
+  return decodeHtmlEntities(html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim())
+}
+
+async function inlineImageAsDataUrl(imageUrl: string): Promise<string | undefined> {
+  try {
+    const res = await fetch(imageUrl, {
       headers: {
         'User-Agent':
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-        'Accept-Language': 'en-US,en;q=0.9',
+        Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+        Referer: 'https://www.instagram.com/',
       },
     })
+    if (!res.ok) return undefined
+    const contentType = (res.headers.get('content-type') ?? '').split(';')[0].trim()
+    if (!contentType.startsWith('image/')) return undefined
+    const bytes = new Uint8Array(await res.arrayBuffer())
+    if (bytes.byteLength === 0 || bytes.byteLength > 600_000) return undefined
 
-    if (!res.ok) {
-      return {
-        platform: 'instagram',
-        url: canonicalUrl,
-        title: '',
-        partial: true,
+    let binary = ''
+    const chunkSize = 0x8000
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize))
+    }
+    return `data:${contentType};base64,${btoa(binary)}`
+  } catch {
+    return undefined
+  }
+}
+
+function extractInstagramFromHtml(html: string): {
+  title: string
+  thumbnailUrl?: string
+  duration?: string
+} {
+  let title = ''
+  let thumbnailUrl: string | undefined
+  let duration: string | undefined
+
+  // 1. OpenGraph / Twitter meta tags
+  const ogTitle =
+    extractMeta(html, 'og:title') ??
+    extractMeta(html, 'twitter:title') ??
+    extractHtmlTitle(html)
+  if (ogTitle) {
+    title = cleanInstagramTitle(ogTitle)
+  }
+  if (!title) {
+    const ogDesc = extractMeta(html, 'og:description')
+    if (ogDesc) {
+      // Often formatted as: `123 likes, 4 comments - user on Date: "Caption"`
+      const quoted = ogDesc.match(/:\s*["“]([\s\S]+)["”]\s*$/)
+      title = cleanInstagramTitle(quoted?.[1] ?? ogDesc)
+    }
+  }
+
+  thumbnailUrl =
+    extractMeta(html, 'og:image') ?? extractMeta(html, 'twitter:image')
+
+  // 2. Embed HTML patterns (/embed/captioned/)
+  if (!thumbnailUrl) {
+    const embedImg =
+      html.match(/<img[^>]+class=["'][^"']*EmbeddedMediaImage[^"']*["'][^>]+src=["']([^"']+)["']/i)?.[1] ??
+      html.match(/<img[^>]+src=["']([^"']+)["'][^>]+class=["'][^"']*EmbeddedMediaImage[^"']*["']/i)?.[1] ??
+      html.match(/"display_url"\s*:\s*"([^"]+)"/)?.[1] ??
+      html.match(/"thumbnail_src"\s*:\s*"([^"]+)"/)?.[1]
+    if (embedImg) {
+      thumbnailUrl = decodeHtmlEntities(unescapeJsonString(embedImg))
+    }
+  }
+
+  if (!title) {
+    const jsonCaption =
+      html.match(/"edge_media_to_caption"\s*:\s*\{\s*"edges"\s*:\s*\[\s*\{\s*"node"\s*:\s*\{\s*"text"\s*:\s*"([^"]+)"/)?.[1] ??
+      html.match(/"caption"\s*:\s*\{\s*"text"\s*:\s*"([^"]+)"/)?.[1]
+    const ownerUsername =
+      html.match(/"owner"\s*:\s*\{[^}]*"username"\s*:\s*"([^"]+)"/)?.[1] ??
+      html.match(/class=["'][^"']*CaptionUsername[^"']*["'][^>]*>([^<]+)</i)?.[1]
+
+    if (jsonCaption) {
+      const text = unescapeJsonString(jsonCaption).trim()
+      title = ownerUsername ? `@${ownerUsername.replace(/^@/, '')} — ${text}` : text
+    } else {
+      const captionBlock = html.match(
+        /<div[^>]+class=["'][^"']*Caption["'][^>]*>([\s\S]*?)<\/div>/i,
+      )?.[1]
+      if (captionBlock) {
+        const cleaned = stripHtmlTags(captionBlock)
+        if (cleaned) title = cleaned
       }
     }
+  }
 
-    const html = await res.text()
-    const rawTitle = extractMeta(html, 'og:title') ?? extractHtmlTitle(html) ?? ''
-    const cleanedTitle = rawTitle
-      .replace(/^Instagram\s*$/i, '')
-      .replace(/\s*\|\s*Instagram$/i, '')
-      .replace(/\s*on Instagram:\s*["“]?/i, ' — ')
-      .replace(/["”]$/g, '')
-      .trim()
+  const rawDuration =
+    extractMeta(html, 'video:duration') ??
+    extractMeta(html, 'og:video:duration') ??
+    html.match(/"video_duration"\s*:\s*(\d+(?:\.\d+)?)/)?.[1]
+  if (rawDuration) {
+    duration = formatDurationSeconds(Math.round(Number(rawDuration)))
+  }
 
-    const thumbnailUrl = extractMeta(html, 'og:image')
-    const rawDuration =
-      extractMeta(html, 'video:duration') ??
-      extractMeta(html, 'og:video:duration') ??
-      html.match(/"video_duration"\s*:\s*(\d+(?:\.\d+)?)/)?.[1]
-    const duration = rawDuration
-      ? formatDurationSeconds(Math.round(Number(rawDuration)))
-      : undefined
+  return {
+    title: title.slice(0, 200),
+    thumbnailUrl,
+    duration,
+  }
+}
 
-    return {
-      platform: 'instagram',
-      url: canonicalUrl,
-      title: cleanedTitle,
-      thumbnailUrl,
-      duration,
-      partial: !cleanedTitle,
+async function fetchInstagramMeta(
+  canonicalUrl: string,
+): Promise<WatchLaterMetaPayload> {
+  let title = ''
+  let thumbnailUrl: string | undefined
+  let duration: string | undefined
+
+  const match = canonicalUrl.match(/instagram\.com\/(reel|p|tv)\/([^/?#]+)/i)
+  const kind = match?.[1]?.toLowerCase() ?? 'reel'
+  const shortcode = match?.[2]
+
+  // Strategy 1: Instagram's server-rendered /embed/captioned/ page
+  if (shortcode) {
+    try {
+      const embedRes = await fetch(
+        `https://www.instagram.com/${kind}/${shortcode}/embed/captioned/`,
+        {
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+            'Accept-Language': 'en-US,en;q=0.9',
+            Accept: 'text/html,application/xhtml+xml',
+          },
+        },
+      )
+      if (embedRes.ok) {
+        const html = await embedRes.text()
+        const extracted = extractInstagramFromHtml(html)
+        if (extracted.title) title = extracted.title
+        if (extracted.thumbnailUrl) thumbnailUrl = extracted.thumbnailUrl
+        if (extracted.duration) duration = extracted.duration
+      }
+    } catch {
+      // Fall through to crawler UA fetch
     }
-  } catch {
-    return {
-      platform: 'instagram',
-      url: canonicalUrl,
-      title: '',
-      partial: true,
+  }
+
+  // Strategy 2: Crawler User-Agents on canonicalUrl (often receive SSR og:title / og:image)
+  if (!title || !thumbnailUrl) {
+    const crawlerAgents = [
+      'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+      'WhatsApp/2.23.20.0',
+    ]
+    for (const ua of crawlerAgents) {
+      if (title && thumbnailUrl) break
+      try {
+        const res = await fetch(canonicalUrl, {
+          headers: {
+            'User-Agent': ua,
+            'Accept-Language': 'en-US,en;q=0.9',
+          },
+        })
+        if (!res.ok) continue
+        const html = await res.text()
+        const extracted = extractInstagramFromHtml(html)
+        if (!title && extracted.title) title = extracted.title
+        if (!thumbnailUrl && extracted.thumbnailUrl) {
+          thumbnailUrl = extracted.thumbnailUrl
+        }
+        if (!duration && extracted.duration) duration = extracted.duration
+      } catch {
+        // Try next agent
+      }
     }
+  }
+
+  // Strategy 3: Inline Instagram CDN thumbnail as data URL so browser CORP doesn't block <img>
+  if (thumbnailUrl && /^https?:\/\//i.test(thumbnailUrl)) {
+    const dataUrl = await inlineImageAsDataUrl(thumbnailUrl)
+    if (dataUrl) {
+      thumbnailUrl = dataUrl
+    }
+  }
+
+  return {
+    platform: 'instagram',
+    url: canonicalUrl,
+    title,
+    thumbnailUrl,
+    duration,
+    partial: !title || !thumbnailUrl,
   }
 }
 

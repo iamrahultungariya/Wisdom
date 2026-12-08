@@ -64,6 +64,19 @@ export function parseWatchLaterUrl(raw: string): ParsedWatchLaterUrl | null {
     }
 
     if (host === 'instagram.com' || host === 'instagr.am') {
+      const segments = u.pathname.split('/').filter(Boolean)
+      const kind = segments[0]?.toLowerCase()
+      const shortcode = segments[1]
+      if (
+        (kind === 'reel' || kind === 'reels' || kind === 'p' || kind === 'tv') &&
+        shortcode
+      ) {
+        const canonicalKind = kind === 'reels' ? 'reel' : kind
+        return {
+          platform: 'instagram',
+          url: `https://www.instagram.com/${canonicalKind}/${shortcode}/`,
+        }
+      }
       return {
         platform: 'instagram',
         url: u.toString().split('?')[0],
@@ -116,6 +129,55 @@ async function fetchYouTubeClientFallback(
 async function fetchInstagramClientFallback(
   parsed: ParsedWatchLaterUrl,
 ): Promise<FetchedWatchLaterMeta> {
+  // 1. Try Instagram's /embed/captioned/ page via CORS-friendly raw proxy
+  const match = parsed.url.match(/instagram\.com\/(reel|p|tv)\/([^/?#]+)/i)
+  if (match) {
+    const [, kind, shortcode] = match
+    const embedUrl = `https://www.instagram.com/${kind.toLowerCase()}/${shortcode}/embed/captioned/`
+    try {
+      const res = await fetch(
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(embedUrl)}`,
+      )
+      if (res.ok) {
+        const html = await res.text()
+        const imgMatch =
+          html.match(/<img[^>]+class=["'][^"']*EmbeddedMediaImage[^"']*["'][^>]+src=["']([^"']+)["']/i)?.[1] ??
+          html.match(/<img[^>]+src=["']([^"']+)["'][^>]+class=["'][^"']*EmbeddedMediaImage[^"']*["']/i)?.[1] ??
+          html.match(/"display_url"\s*:\s*"([^"]+)"/)?.[1] ??
+          html.match(/"thumbnail_src"\s*:\s*"([^"]+)"/)?.[1]
+        const thumbnailUrl = imgMatch
+          ? imgMatch.replace(/&amp;/g, '&').replace(/\\u0026/g, '&').replace(/\\\//g, '/')
+          : undefined
+
+        const jsonCaption =
+          html.match(/"edge_media_to_caption"\s*:\s*\{\s*"edges"\s*:\s*\[\s*\{\s*"node"\s*:\s*\{\s*"text"\s*:\s*"([^"]+)"/)?.[1] ??
+          html.match(/"caption"\s*:\s*\{\s*"text"\s*:\s*"([^"]+)"/)?.[1]
+        const captionBlock = html.match(
+          /<div[^>]+class=["'][^"']*Caption["'][^>]*>([\s\S]*?)<\/div>/i,
+        )?.[1]
+        const rawTitle = jsonCaption
+          ? jsonCaption.replace(/\\n/g, ' ').replace(/\\u0026/g, '&')
+          : captionBlock
+            ? captionBlock.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+            : ''
+        const title = rawTitle.slice(0, 200).trim()
+
+        if (title || thumbnailUrl) {
+          return {
+            platform: 'instagram',
+            url: parsed.url,
+            title,
+            thumbnailUrl,
+            partial: !title || !thumbnailUrl,
+          }
+        }
+      }
+    } catch {
+      // Fall through to microlink
+    }
+  }
+
+  // 2. Last-resort Microlink fallback
   try {
     const res = await fetch(
       `https://api.microlink.io/?url=${encodeURIComponent(parsed.url)}`,
@@ -166,7 +228,8 @@ export async function fetchWatchLaterMeta(
     throw new Error('Paste a valid YouTube video/Shorts or Instagram Reel URL.')
   }
 
-  // 1. Try Supabase Edge Function (gets YT duration + IG og:title/og:image)
+  // 1. Try Supabase Edge Function (gets YT duration + IG embed/og meta + inlined thumbnail)
+  let edgeResult: FetchedWatchLaterMeta | null = null
   const supabase = getSupabaseClient()
   if (supabase) {
     try {
@@ -177,7 +240,10 @@ export async function fetchWatchLaterMeta(
         },
       )
       if (!error && data && !data.error) {
-        return data as FetchedWatchLaterMeta
+        edgeResult = data as FetchedWatchLaterMeta
+        if (edgeResult.title && edgeResult.thumbnailUrl) {
+          return edgeResult
+        }
       }
     } catch {
       // Fall through to client-side fallback
@@ -185,8 +251,22 @@ export async function fetchWatchLaterMeta(
   }
 
   // 2. Client-side fallbacks
-  if (parsed.platform === 'youtube') {
-    return fetchYouTubeClientFallback(parsed)
+  const fallback =
+    parsed.platform === 'youtube'
+      ? await fetchYouTubeClientFallback(parsed)
+      : await fetchInstagramClientFallback(parsed)
+
+  if (edgeResult) {
+    const title = edgeResult.title || fallback.title
+    const thumbnailUrl = edgeResult.thumbnailUrl || fallback.thumbnailUrl
+    return {
+      ...edgeResult,
+      title,
+      thumbnailUrl,
+      duration: edgeResult.duration || fallback.duration,
+      partial: !title || !thumbnailUrl,
+    }
   }
-  return fetchInstagramClientFallback(parsed)
+
+  return fallback
 }

@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
   BookmarkIcon,
+  ChevronDownIcon,
   EditIcon,
   PlusIcon,
   TrashIcon,
@@ -26,6 +27,128 @@ interface WatchLaterViewProps {
   sharedUrl?: string | null
   sharedTitle?: string | null
   onConsumeShare?: () => void
+}
+
+interface PlaylistActionMenuProps {
+  playlistName: string
+  active: boolean
+  onEdit: () => void
+  onDelete: () => void
+}
+
+function PlaylistActionMenu({
+  playlistName,
+  active,
+  onEdit,
+  onDelete,
+}: PlaylistActionMenuProps) {
+  const rawId = useId()
+  const popoverId = `pl-menu-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const [fallbackPos, setFallbackPos] = useState<{
+    top: number
+    left: number
+  } | null>(null)
+
+  function updateFallbackPosition() {
+    if (
+      typeof CSS !== 'undefined' &&
+      typeof CSS.supports === 'function' &&
+      CSS.supports('position-area: block-end')
+    ) {
+      setFallbackPos(null)
+      return
+    }
+    const trigger = triggerRef.current
+    const panel = panelRef.current
+    if (!trigger || !panel) return
+
+    const rect = trigger.getBoundingClientRect()
+    const panelWidth = panel.offsetWidth || 136
+    const panelHeight = panel.offsetHeight || 84
+    const margin = 8
+    const gap = 4
+
+    const spaceBelow = window.innerHeight - rect.bottom
+    const openUpward = spaceBelow < panelHeight + margin && rect.top > spaceBelow
+    const top = openUpward
+      ? Math.max(margin, rect.top - panelHeight - gap)
+      : Math.min(window.innerHeight - panelHeight - margin, rect.bottom + gap)
+
+    const fitsRight = rect.left + panelWidth <= window.innerWidth - margin
+    const left = fitsRight
+      ? Math.max(margin, rect.left)
+      : Math.max(margin, rect.right - panelWidth)
+
+    setFallbackPos({ top, left })
+  }
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        popoverTarget={popoverId}
+        aria-label={`Actions for playlist ${playlistName}`}
+        title="Playlist actions"
+        className={`px-1.5 py-1 rounded-r-[6px] text-xs border-l cursor-pointer transition-colors inline-flex items-center justify-center ${
+          active
+            ? 'bg-[#1C1C1C] text-[#FAFAFF]/80 border-[#FAFAFF]/20 hover:text-[#FAFAFF]'
+            : 'bg-[#EEF0F2] text-[#575754] border-[#DADDD8] hover:text-[#1C1C1C]'
+        }`}
+      >
+        <ChevronDownIcon size={12} />
+      </button>
+
+      <div
+        ref={panelRef}
+        id={popoverId}
+        {...({ popover: 'auto' } as Record<string, string>)}
+        onToggle={(e) => {
+          const nextOpen = (e.nativeEvent as ToggleEvent).newState === 'open'
+          if (nextOpen) {
+            requestAnimationFrame(updateFallbackPosition)
+          }
+        }}
+        style={
+          fallbackPos
+            ? {
+                position: 'fixed',
+                inset: 'auto',
+                margin: 0,
+                top: `${fallbackPos.top}px`,
+                left: `${fallbackPos.left}px`,
+              }
+            : undefined
+        }
+        className="anchored-action-panel min-w-[136px] rounded-[10px] border border-[#DADDD8] bg-[#FAFAFF] p-1 shadow-[0_10px_28px_rgba(28,28,28,0.12)] surface-specular"
+      >
+        <button
+          type="button"
+          onClick={() => {
+            panelRef.current?.hidePopover?.()
+            onEdit()
+          }}
+          className="w-full flex items-center gap-2 px-2.5 py-2 text-xs font-medium rounded-[6px] text-left text-[#1C1C1C] hover:bg-[#EEF0F2] transition-colors duration-100 cursor-pointer"
+        >
+          <EditIcon size={13} />
+          <span>Edit</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            panelRef.current?.hidePopover?.()
+            onDelete()
+          }}
+          className="w-full flex items-center gap-2 px-2.5 py-2 text-xs font-medium rounded-[6px] text-left text-[#BE123C] hover:bg-[#BE123C]/10 transition-colors duration-100 cursor-pointer"
+        >
+          <TrashIcon size={13} />
+          <span>Delete</span>
+        </button>
+      </div>
+    </>
+  )
 }
 
 export function WatchLaterView({
@@ -332,33 +455,15 @@ export function WatchLaterView({
                       ({playlistItemCounts[pl.id] ?? 0})
                     </span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
+                  <PlaylistActionMenu
+                    playlistName={pl.name}
+                    active={active}
+                    onEdit={() => {
                       setEditingPlaylist(pl)
                       setPlaylistDialogOpen(true)
                     }}
-                    title="Edit playlist"
-                    className={`px-1.5 py-1 text-xs border-l cursor-pointer transition-colors ${
-                      active
-                        ? 'bg-[#1C1C1C] text-[#FAFAFF]/80 border-[#FAFAFF]/20 hover:text-[#FAFAFF]'
-                        : 'bg-[#EEF0F2] text-[#575754] border-[#DADDD8] hover:text-[#1C1C1C]'
-                    }`}
-                  >
-                    <EditIcon size={11} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDeletingPlaylist(pl)}
-                    title="Delete playlist"
-                    className={`px-1.5 py-1 rounded-r-[6px] text-xs border-l cursor-pointer transition-colors ${
-                      active
-                        ? 'bg-[#1C1C1C] text-[#FAFAFF]/80 border-[#FAFAFF]/20 hover:text-[#FF8A80]'
-                        : 'bg-[#EEF0F2] text-[#575754] border-[#DADDD8] hover:text-[#D32F2F]'
-                    }`}
-                  >
-                    <TrashIcon size={11} />
-                  </button>
+                    onDelete={() => setDeletingPlaylist(pl)}
+                  />
                 </div>
               )
             })}

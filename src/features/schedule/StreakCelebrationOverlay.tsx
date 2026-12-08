@@ -14,111 +14,61 @@ interface CelebrationState {
 function RealisticFlameSvg() {
   return (
     <svg
-      viewBox="0 0 120 140"
-      className="w-24 h-28 overflow-visible select-none"
+      viewBox="0 0 64 64"
+      className="w-24 h-24 overflow-visible select-none"
       aria-hidden="true"
     >
       <defs>
         <linearGradient id="wisdom-flame-outer" x1="50%" y1="100%" x2="50%" y2="0%">
-          <stop offset="0%" stopColor="#DC2626" />
-          <stop offset="45%" stopColor="#EA580C" />
-          <stop offset="85%" stopColor="#F59E0B" />
+          <stop offset="0%" stopColor="#EA580C" />
+          <stop offset="55%" stopColor="#F97316" />
           <stop offset="100%" stopColor="#FBBF24" />
         </linearGradient>
 
-        <linearGradient id="wisdom-flame-mid" x1="50%" y1="100%" x2="50%" y2="0%">
-          <stop offset="0%" stopColor="#EA580C" />
-          <stop offset="50%" stopColor="#F59E0B" />
-          <stop offset="100%" stopColor="#FDE047" />
-        </linearGradient>
-
-        <linearGradient id="wisdom-flame-core" x1="50%" y1="100%" x2="50%" y2="0%">
-          <stop offset="0%" stopColor="#FDE047" />
-          <stop offset="70%" stopColor="#FEF08A" />
-          <stop offset="100%" stopColor="#FEFCE8" />
+        <linearGradient id="wisdom-flame-inner" x1="50%" y1="100%" x2="50%" y2="0%">
+          <stop offset="0%" stopColor="#F59E0B" />
+          <stop offset="55%" stopColor="#FDE047" />
+          <stop offset="100%" stopColor="#FEF9C3" />
         </linearGradient>
       </defs>
 
-      {/* Outer flame silhouette */}
+      {/* Outer classic teardrop flame */}
       <m.g
-        style={{ transformOrigin: '60px 124px' }}
+        style={{ transformOrigin: '32px 58px' }}
         animate={{
-          scaleY: [1, 1.045, 0.985, 1.03, 1],
-          scaleX: [1, 0.975, 1.02, 0.99, 1],
-          skewX: [0, -1.5, 1.8, -0.8, 0],
+          scaleY: [1, 1.04, 0.98, 1.02, 1],
+          scaleX: [1, 0.98, 1.02, 0.99, 1],
         }}
         transition={{
-          duration: 1.5,
+          duration: 1.6,
           repeat: Infinity,
           ease: 'easeInOut',
         }}
       >
         <path
-          d="M60 126 C35 126 22 108 22 86 C22 65 36 52 44 39 C47 34 48 28 47 22 C56 29 63 39 65 49 C70 39 71 25 65 13 C81 24 94 45 96 68 C97 76 98 81 98 86 C98 108 85 126 60 126 Z"
+          d="M32 6C32 6 48 19.5 48 37.5C48 49.5 40.8 58 32 58C23.2 58 16 49.5 16 37.5C16 31.2 18.5 25.4 21.8 21C21.8 21 21.5 26.8 24.5 28.5C24.5 28.5 24 15.5 32 6Z"
           fill="url(#wisdom-flame-outer)"
         />
       </m.g>
 
-      {/* Mid flame tongue */}
+      {/* Inner bright core */}
       <m.g
-        style={{ transformOrigin: '60px 122px' }}
+        style={{ transformOrigin: '32px 56px' }}
         animate={{
-          scaleY: [1, 0.96, 1.06, 0.98, 1],
-          skewX: [0, 2, -1.8, 1, 0],
+          scaleY: [1, 0.96, 1.05, 0.99, 1],
+          scaleX: [1, 1.03, 0.97, 1.01, 1],
         }}
         transition={{
-          duration: 1.15,
+          duration: 1.2,
           repeat: Infinity,
           ease: 'easeInOut',
         }}
       >
         <path
-          d="M60 123 C43 123 34 110 34 93 C34 78 44 67 51 56 C55 50 57 42 56 35 C66 43 72 54 73 66 C76 60 77 53 75 46 C83 56 86 74 86 93 C86 110 77 123 60 123 Z"
-          fill="url(#wisdom-flame-mid)"
+          d="M32.5 25C32.5 25 41 33 41 43.5C41 51 37 56 32 56C27 56 23 51 23 43.5C23 39.2 24.8 35.5 27 33C27 33 26.8 36.8 29 38C29 38 28.8 30.5 32.5 25Z"
+          fill="url(#wisdom-flame-inner)"
         />
       </m.g>
-
-      {/* Bright inner core */}
-      <m.g
-        style={{ transformOrigin: '60px 119px' }}
-        animate={{
-          scaleY: [1, 1.07, 0.95, 1.03, 1],
-          scaleX: [1, 0.96, 1.04, 0.98, 1],
-        }}
-        transition={{
-          duration: 0.95,
-          repeat: Infinity,
-          ease: 'easeInOut',
-        }}
-      >
-        <path
-          d="M60 120 C50 120 45 111 45 100 C45 89 52 80 57 70 C59 66 60 62 60 58 C65 65 71 76 73 88 C75 94 75 97 75 100 C75 111 70 120 60 120 Z"
-          fill="url(#wisdom-flame-core)"
-        />
-      </m.g>
-
-      {/* Subtle rising embers */}
-      <m.circle
-        cx="46"
-        cy="34"
-        r="2"
-        fill="#FBBF24"
-        animate={{ y: [0, -16], opacity: [0, 0.9, 0] }}
-        transition={{ duration: 1.4, repeat: Infinity, ease: 'easeOut' }}
-      />
-      <m.circle
-        cx="76"
-        cy="28"
-        r="1.6"
-        fill="#FDE047"
-        animate={{ y: [0, -18], opacity: [0, 0.85, 0] }}
-        transition={{
-          duration: 1.6,
-          delay: 0.45,
-          repeat: Infinity,
-          ease: 'easeOut',
-        }}
-      />
     </svg>
   )
 }
@@ -244,9 +194,6 @@ export function StreakCelebrationOverlay() {
               </AnimatePresence>
             </div>
 
-            <p className="mt-1 text-xs font-medium text-[#575754]">
-              40% daily goal reached
-            </p>
           </m.div>
         </m.div>
       )}
