@@ -1,14 +1,16 @@
 import type { User } from '@supabase/supabase-js'
 import { AnimatePresence, m } from 'framer-motion'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { syncWithSupabase, type SyncStatus } from '../../db/sync'
 import { StreakCelebrationOverlay } from '../../features/schedule/StreakCelebrationOverlay'
+import { APP_VERSION } from '../../lib/version'
 import { useAppStore } from '../../store/useAppStore'
 import type { AppModule } from '../../types/domain'
 import {
   BookmarkIcon,
   CalendarIcon,
+  ChevronDownIcon,
   MoneyIcon,
   MoreHorizontalIcon,
   PostsIcon,
@@ -39,6 +41,9 @@ const NAV_ITEMS: Array<{
   { id: 'watch_later', label: 'Watch Later', Icon: BookmarkIcon },
   { id: 'money', label: 'Money', Icon: MoneyIcon },
 ]
+
+const DESKTOP_PRIMARY_NAV = NAV_ITEMS.slice(0, 3)
+const DESKTOP_MORE_NAV = NAV_ITEMS.slice(3)
 
 const MOBILE_PRIMARY_NAV: Array<{
   id: Exclude<AppModule, 'profile'>
@@ -96,7 +101,7 @@ function HeaderActions({
         <button
           type="button"
           onClick={onOpenSignIn}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#FAFAFF] bg-[#1C1C1C] hover:bg-[#1C1C1C]/90 rounded-[6px] transition-colors cursor-pointer"
+          className="h-8 inline-flex items-center gap-1.5 px-3 text-xs font-medium text-[#FAFAFF] bg-[#1C1C1C] hover:bg-[#1C1C1C]/90 rounded-[6px] transition-colors cursor-pointer"
         >
           Sign In / Sign Up
         </button>
@@ -154,7 +159,7 @@ function HeaderActions({
         type="button"
         onClick={() => void handleManualSync()}
         title={titleText}
-        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-[#575754] hover:text-[#1C1C1C] bg-[#EEF0F2] hover:bg-[#ECEBE4] border border-[#DADDD8] rounded-[6px] transition-colors cursor-pointer"
+        className="h-8 inline-flex items-center gap-1.5 px-2.5 text-[11px] font-medium text-[#575754] hover:text-[#1C1C1C] bg-[#EEF0F2] hover:bg-[#ECEBE4] border border-[#DADDD8] rounded-[6px] transition-colors cursor-pointer"
       >
         <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} />
         <span className="hidden xs:inline sm:inline">{label}</span>
@@ -170,7 +175,7 @@ function HeaderActions({
         title={`Profile (${user.email ?? 'account'})`}
         aria-label="Open Profile"
         className={[
-          'inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 text-xs font-medium rounded-[6px] border transition-colors cursor-pointer',
+          'h-8 inline-flex items-center gap-1.5 pl-1.5 pr-2.5 text-xs font-medium rounded-[6px] border transition-colors cursor-pointer',
           profileActive
             ? 'bg-[#1C1C1C] text-[#FAFAFF] border-[#1C1C1C]'
             : 'bg-[#EEF0F2] text-[#1C1C1C] border-[#DADDD8] hover:bg-[#ECEBE4]',
@@ -203,7 +208,10 @@ export function AppShell({
   const activeModule = useAppStore((s) => s.activeModule)
   const setActiveModule = useAppStore((s) => s.setActiveModule)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [desktopMoreOpen, setDesktopMoreOpen] = useState(false)
   const [commandOpen, setCommandOpen] = useState(false)
+  const desktopMoreRef = useRef<HTMLDivElement>(null)
+  const closeTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
     function onGlobalKeyDown(e: KeyboardEvent) {
@@ -217,6 +225,61 @@ export function AppShell({
   }, [])
 
   const isMoreActive = MOBILE_MORE_NAV.some((item) => item.id === activeModule)
+  const isDesktopMoreActive = DESKTOP_MORE_NAV.some(
+    (item) => item.id === activeModule,
+  )
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!desktopMoreOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDesktopMoreOpen(false)
+    }
+    const onPointerDown = (e: MouseEvent) => {
+      if (
+        desktopMoreRef.current &&
+        !desktopMoreRef.current.contains(e.target as Node)
+      ) {
+        setDesktopMoreOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('mousedown', onPointerDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('mousedown', onPointerDown)
+    }
+  }, [desktopMoreOpen])
+
+  function openDesktopMore() {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+    setDesktopMoreOpen(true)
+  }
+
+  function scheduleCloseDesktopMore() {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+    }
+    closeTimerRef.current = window.setTimeout(() => {
+      setDesktopMoreOpen(false)
+      closeTimerRef.current = null
+    }, 120)
+  }
+
+  function handleDesktopMoreSelect(id: AppModule) {
+    setActiveModule(id)
+    setDesktopMoreOpen(false)
+  }
 
   useEffect(() => {
     if (!moreOpen) return
@@ -246,13 +309,16 @@ export function AppShell({
               <span className="text-sm font-semibold tracking-[-0.02em] text-[#1C1C1C]">
                 Wisdom
               </span>
+              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-[4px] bg-[#EEF0F2] text-[#575754] border border-[#DADDD8] leading-none">
+                {APP_VERSION}
+              </span>
             </button>
 
             <nav
               aria-label="Primary modules"
               className="hidden sm:flex items-center gap-1 p-1 rounded-[8px] bg-[#EEF0F2] border border-[#DADDD8]"
             >
-              {NAV_ITEMS.map(({ id, label, Icon }) => {
+              {DESKTOP_PRIMARY_NAV.map(({ id, label, Icon }) => {
                 const isActive = activeModule === id
                 return (
                   <button
@@ -260,7 +326,7 @@ export function AppShell({
                     type="button"
                     onClick={() => setActiveModule(id)}
                     className={[
-                      'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-[6px] transition-colors duration-100 cursor-pointer border',
+                      'h-8 inline-flex items-center gap-1.5 px-3 text-xs font-medium rounded-[6px] transition-colors duration-100 cursor-pointer border whitespace-nowrap',
                       isActive
                         ? 'bg-[#FAFAFF] text-[#1C1C1C] border-[#DADDD8] surface-specular'
                         : 'text-[#575754] border-transparent hover:text-[#1C1C1C]',
@@ -271,6 +337,75 @@ export function AppShell({
                   </button>
                 )
               })}
+
+              <div
+                ref={desktopMoreRef}
+                className="relative"
+                onMouseEnter={openDesktopMore}
+                onMouseLeave={scheduleCloseDesktopMore}
+              >
+                <button
+                  type="button"
+                  onClick={() => setDesktopMoreOpen((prev) => !prev)}
+                  aria-expanded={desktopMoreOpen}
+                  aria-haspopup="menu"
+                  className={[
+                    'h-8 inline-flex items-center gap-1.5 px-3 text-xs font-medium rounded-[6px] transition-colors duration-100 cursor-pointer border whitespace-nowrap',
+                    isDesktopMoreActive
+                      ? 'bg-[#FAFAFF] text-[#1C1C1C] border-[#DADDD8] surface-specular'
+                      : desktopMoreOpen
+                        ? 'text-[#1C1C1C] border-transparent'
+                        : 'text-[#575754] border-transparent hover:text-[#1C1C1C]',
+                  ].join(' ')}
+                >
+                  <span>More</span>
+                  <ChevronDownIcon
+                    size={13}
+                    className={`transition-transform duration-150 ${
+                      desktopMoreOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                <AnimatePresence>
+                  {desktopMoreOpen && (
+                    <m.div
+                      initial={{ opacity: 0, y: 4, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 2, scale: 0.97 }}
+                      transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+                      className="absolute left-0 top-full pt-1.5 z-50 min-w-[168px]"
+                    >
+                      <div
+                        role="menu"
+                        aria-label="More modules"
+                        className="p-1 rounded-[10px] border border-[#DADDD8] bg-[#FAFAFF] shadow-[0_10px_28px_rgba(28,28,28,0.12)] surface-specular space-y-0.5"
+                      >
+                        {DESKTOP_MORE_NAV.map(({ id, label, Icon }) => {
+                          const isActive = activeModule === id
+                          return (
+                            <button
+                              key={id}
+                              type="button"
+                              role="menuitem"
+                              onClick={() => handleDesktopMoreSelect(id)}
+                              className={[
+                                'w-full h-8 flex items-center gap-2 px-2.5 text-xs font-medium rounded-[6px] transition-colors duration-100 cursor-pointer',
+                                isActive
+                                  ? 'bg-[#1C1C1C] text-[#FAFAFF]'
+                                  : 'text-[#1C1C1C] hover:bg-[#EEF0F2]',
+                              ].join(' ')}
+                            >
+                              <Icon size={14} />
+                              <span>{label}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </m.div>
+                  )}
+                </AnimatePresence>
+              </div>
             </nav>
           </div>
 

@@ -11,6 +11,9 @@ declare let self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<{ url: string; revision: string | null }>
 }
 
+const SW_VERSION =
+  typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'v0.8'
+
 interface SwAuthState {
   supabaseUrl: string
   supabaseAnonKey: string
@@ -27,6 +30,8 @@ interface SyncEvent extends ExtendableEvent {
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     void self.skipWaiting()
+  } else if (event.data && event.data.type === 'GET_VERSION') {
+    event.ports?.[0]?.postMessage({ version: SW_VERSION })
   }
 })
 clientsClaim()

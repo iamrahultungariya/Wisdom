@@ -115,10 +115,10 @@ function PlaylistActionMenu({
         popoverTarget={popoverId}
         aria-label={`Actions for playlist ${playlistName}`}
         title="Playlist actions"
-        className={`px-1.5 py-1 rounded-r-[6px] text-xs border-l cursor-pointer transition-colors inline-flex items-center justify-center ${
+        className={`h-full w-6 border-l cursor-pointer transition-colors inline-flex items-center justify-center ${
           active
-            ? 'bg-[#1C1C1C] text-[#FAFAFF]/80 border-[#FAFAFF]/20 hover:text-[#FAFAFF]'
-            : 'bg-[#EEF0F2] text-[#575754] border-[#DADDD8] hover:text-[#1C1C1C]'
+            ? 'text-[#FAFAFF]/80 border-[#FAFAFF]/20 hover:text-[#FAFAFF] hover:bg-[#FAFAFF]/10'
+            : 'text-[#575754] border-[#DADDD8] hover:text-[#1C1C1C] hover:bg-[#ECEBE4]'
         }`}
       >
         <ChevronDownIcon size={12} />
@@ -542,10 +542,10 @@ export function WatchLaterView({
             <button
               type="button"
               onClick={() => setSelectedPlaylistId('all')}
-              className={`px-2.5 py-1 rounded-[6px] text-xs font-medium transition-colors cursor-pointer ${
+              className={`h-7 inline-flex items-center px-2.5 rounded-[6px] border text-xs font-medium transition-colors cursor-pointer ${
                 selectedPlaylistId === 'all'
-                  ? 'bg-[#1C1C1C] text-[#FAFAFF]'
-                  : 'bg-[#EEF0F2] text-[#575754] hover:text-[#1C1C1C]'
+                  ? 'bg-[#1C1C1C] text-[#FAFAFF] border-[#1C1C1C]'
+                  : 'bg-[#EEF0F2] text-[#575754] border-[#DADDD8] hover:text-[#1C1C1C] hover:bg-[#ECEBE4]'
               }`}
             >
               All
@@ -553,17 +553,24 @@ export function WatchLaterView({
             {visiblePlaylists.map((pl) => {
               const active = selectedPlaylistId === pl.id
               return (
-                <div key={pl.id} className="inline-flex items-center group">
+                <div
+                  key={pl.id}
+                  className={`inline-flex items-stretch h-7 rounded-[6px] border overflow-hidden transition-colors ${
+                    active
+                      ? 'bg-[#1C1C1C] text-[#FAFAFF] border-[#1C1C1C]'
+                      : 'bg-[#EEF0F2] text-[#575754] border-[#DADDD8]'
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => setSelectedPlaylistId(pl.id)}
-                    className={`px-2.5 py-1 rounded-l-[6px] text-xs font-medium transition-colors cursor-pointer ${
+                    className={`h-full inline-flex items-center gap-1 px-2.5 text-xs font-medium transition-colors cursor-pointer ${
                       active
-                        ? 'bg-[#1C1C1C] text-[#FAFAFF]'
-                        : 'bg-[#EEF0F2] text-[#575754] hover:text-[#1C1C1C]'
+                        ? 'text-[#FAFAFF]'
+                        : 'text-[#575754] hover:text-[#1C1C1C] hover:bg-[#ECEBE4]'
                     }`}
                   >
-                    {pl.name}{' '}
+                    <span>{pl.name}</span>
                     <span className="opacity-70">
                       ({playlistItemCounts[pl.id] ?? 0})
                     </span>
