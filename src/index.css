@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   /* Geist only — clean un-slashed zero across UI and numeric readouts */
   --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
@@ -25,6 +27,22 @@
   --radius-modal: 1rem;     /* 16px */
 }
 
+:root.dark {
+  color-scheme: dark;
+  --color-canvas: #111113;
+  --color-surface: #18181b;
+  --color-elevated: #232328;
+  --color-border-hairline: #2c2c33;
+  --color-ink: #f4f4f6;
+  --color-ink-muted: #a1a1aa;
+
+  /* Semantic Accents (WCAG AA+ on Dark Surfaces) */
+  --color-credit: #4ade80;
+  --color-debit: #fb7185;
+  --color-accent: #60a5fa;
+  --color-warning: #fbbf24;
+}
+
 @layer base {
   html,
   body {
@@ -40,17 +58,85 @@
   }
 
   :focus-visible {
-    outline: 2px solid #1c1c1c;
+    outline: 2px solid var(--color-ink);
     outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: color-mix(in srgb, var(--color-ink) 18%, transparent);
+    color: var(--color-ink);
   }
 }
 
-/* Crisp light-mode edge definition instead of heavy drop shadows */
+/* Crisp edge definition instead of heavy drop shadows */
 .surface-specular {
   box-shadow:
     inset 0 1px 0 rgba(250, 250, 255, 0.8),
     0 1px 2px rgba(28, 28, 28, 0.04);
 }
+
+:root.dark .surface-specular {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+/* Dark-mode palette bridge for locked hex utilities across modules */
+:root.dark .bg-\[\#FAFAFF\] { background-color: var(--color-canvas); }
+:root.dark .bg-\[\#FAFAFF\]\/90 { background-color: color-mix(in srgb, var(--color-canvas) 90%, transparent); }
+:root.dark .bg-\[\#FAFAFF\]\/95 { background-color: color-mix(in srgb, var(--color-canvas) 95%, transparent); }
+:root.dark .bg-\[\#FAFAFF\]\/15 { background-color: color-mix(in srgb, var(--color-canvas) 15%, transparent); }
+:root.dark .bg-\[\#EEF0F2\] { background-color: var(--color-surface); }
+:root.dark .bg-\[\#EEF0F2\]\/30 { background-color: color-mix(in srgb, var(--color-surface) 30%, transparent); }
+:root.dark .bg-\[\#EEF0F2\]\/40 { background-color: color-mix(in srgb, var(--color-surface) 40%, transparent); }
+:root.dark .bg-\[\#EEF0F2\]\/45 { background-color: color-mix(in srgb, var(--color-surface) 45%, transparent); }
+:root.dark .bg-\[\#EEF0F2\]\/50 { background-color: color-mix(in srgb, var(--color-surface) 50%, transparent); }
+:root.dark .bg-\[\#EEF0F2\]\/60 { background-color: color-mix(in srgb, var(--color-surface) 60%, transparent); }
+:root.dark .bg-\[\#EEF0F2\]\/70 { background-color: color-mix(in srgb, var(--color-surface) 70%, transparent); }
+:root.dark .bg-\[\#ECEBE4\] { background-color: var(--color-elevated); }
+:root.dark .bg-\[\#ECEBE4\]\/60 { background-color: color-mix(in srgb, var(--color-elevated) 60%, transparent); }
+:root.dark .bg-\[\#ECEBE4\]\/85 { background-color: color-mix(in srgb, var(--color-elevated) 85%, transparent); }
+:root.dark .bg-\[\#1C1C1C\] { background-color: var(--color-ink); }
+:root.dark .bg-\[\#1C1C1C\]\/90 { background-color: color-mix(in srgb, var(--color-ink) 90%, transparent); }
+:root.dark .bg-\[\#1C1C1C\]\/85 { background-color: rgba(17, 17, 19, 0.85); }
+:root.dark .bg-\[\#1C1C1C\]\/95 { background-color: rgba(17, 17, 19, 0.95); }
+:root.dark .bg-\[\#1C1C1C\]\/45 { background-color: rgba(0, 0, 0, 0.65); }
+
+:root.dark .hover\:bg-\[\#EEF0F2\]:hover { background-color: var(--color-surface); }
+:root.dark .hover\:bg-\[\#EEF0F2\]\/60:hover { background-color: color-mix(in srgb, var(--color-surface) 60%, transparent); }
+:root.dark .hover\:bg-\[\#EEF0F2\]\/70:hover { background-color: color-mix(in srgb, var(--color-surface) 70%, transparent); }
+:root.dark .hover\:bg-\[\#EEF0F2\]\/75:hover { background-color: color-mix(in srgb, var(--color-surface) 75%, transparent); }
+:root.dark .hover\:bg-\[\#ECEBE4\]:hover { background-color: var(--color-elevated); }
+:root.dark .hover\:bg-\[\#1C1C1C\]\/90:hover { background-color: color-mix(in srgb, var(--color-ink) 90%, transparent); }
+:root.dark .focus\:bg-\[\#FAFAFF\]:focus { background-color: var(--color-canvas); }
+
+:root.dark .text-\[\#1C1C1C\] { color: var(--color-ink); }
+:root.dark .text-\[\#1C1C1C\]\/75 { color: color-mix(in srgb, var(--color-ink) 75%, transparent); }
+:root.dark .text-\[\#575754\] { color: var(--color-ink-muted); }
+:root.dark .text-\[\#575754\]\/45 { color: color-mix(in srgb, var(--color-ink-muted) 45%, transparent); }
+:root.dark .text-\[\#575754\]\/50 { color: color-mix(in srgb, var(--color-ink-muted) 50%, transparent); }
+:root.dark .text-\[\#575754\]\/55 { color: color-mix(in srgb, var(--color-ink-muted) 55%, transparent); }
+:root.dark .text-\[\#575754\]\/60 { color: color-mix(in srgb, var(--color-ink-muted) 60%, transparent); }
+:root.dark .text-\[\#575754\]\/70 { color: color-mix(in srgb, var(--color-ink-muted) 70%, transparent); }
+:root.dark .text-\[\#575754\]\/80 { color: color-mix(in srgb, var(--color-ink-muted) 80%, transparent); }
+:root.dark .text-\[\#FAFAFF\] { color: var(--color-canvas); }
+:root.dark .text-\[\#FAFAFF\]\/50 { color: color-mix(in srgb, var(--color-canvas) 50%, transparent); }
+:root.dark .text-\[\#FAFAFF\]\/70 { color: color-mix(in srgb, var(--color-canvas) 70%, transparent); }
+:root.dark .text-\[\#FAFAFF\]\/75 { color: color-mix(in srgb, var(--color-canvas) 75%, transparent); }
+:root.dark .text-\[\#FAFAFF\]\/80 { color: color-mix(in srgb, var(--color-canvas) 80%, transparent); }
+:root.dark .text-\[\#15803D\] { color: var(--color-credit); }
+:root.dark .text-\[\#BE123C\] { color: var(--color-debit); }
+:root.dark .text-\[\#1D4ED8\] { color: var(--color-accent); }
+:root.dark .text-\[\#B45309\] { color: var(--color-warning); }
+:root.dark .hover\:text-\[\#1C1C1C\]:hover { color: var(--color-ink); }
+:root.dark .hover\:text-\[\#BE123C\]:hover { color: var(--color-debit); }
+:root.dark .placeholder\:text-\[\#575754\]\/70::placeholder { color: color-mix(in srgb, var(--color-ink-muted) 70%, transparent); }
+
+:root.dark .border-\[\#DADDD8\] { border-color: var(--color-border-hairline); }
+:root.dark .border-\[\#1C1C1C\] { border-color: var(--color-ink); }
+:root.dark .ring-\[\#1C1C1C\] { --tw-ring-color: var(--color-ink); }
+:root.dark .focus\:border-\[\#1C1C1C\]:focus { border-color: var(--color-ink); }
+:root.dark .divide-\[\#DADDD8\] > :not(:last-child) { border-color: var(--color-border-hairline); }
 
 /* Viewport-aware popover panel with CSS Anchor Positioning + automatic edge flipping */
 @supports (position-area: block-end) {

@@ -17,8 +17,21 @@
       href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      ;(function () {
+        try {
+          var raw = localStorage.getItem('wisdom-ui-state')
+          var theme = raw ? JSON.parse(raw).state && JSON.parse(raw).state.theme : 'light'
+          var isDark =
+            theme === 'dark' ||
+            (theme === 'system' &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches)
+          if (isDark) document.documentElement.classList.add('dark')
+        } catch (e) {}
+      })()
+    </script>
   </head>
-  <body class="bg-[#FAFAFF] text-[#1C1C1C] antialiased selection:bg-[#1C1C1C]/10 selection:text-[#1C1C1C]">
+  <body class="bg-[#FAFAFF] text-[#1C1C1C] antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

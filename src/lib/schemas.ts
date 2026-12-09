@@ -99,8 +99,11 @@ export const watchLaterPlaylistSchema = z.object({
 })
 
 export const watchLaterItemSchema = z.object({
-  url: z.string().trim().url('Enter a valid YouTube or Instagram link'),
-  platform: z.enum(['youtube', 'instagram']),
+  url: z
+    .string()
+    .trim()
+    .url('Enter a valid YouTube, Instagram, X, or Pinterest link'),
+  platform: z.enum(['youtube', 'instagram', 'x', 'pinterest']),
   title: z.string().trim().min(1, 'Title is required').max(200),
   thumbnailUrl: z
     .string()

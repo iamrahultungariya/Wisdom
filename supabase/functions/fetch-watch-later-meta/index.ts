@@ -12,7 +12,7 @@ const corsHeaders = {
     'authorization, x-client-info, apikey, content-type',
 }
 
-type WatchLaterPlatform = 'youtube' | 'instagram'
+type WatchLaterPlatform = 'youtube' | 'instagram' | 'x' | 'pinterest'
 
 interface WatchLaterMetaPayload {
   platform: WatchLaterPlatform
@@ -145,6 +145,52 @@ function parseWatchLaterUrl(
       }
       return {
         platform: 'instagram',
+        url: u.toString().split('?')[0],
+      }
+    }
+
+    if (
+      host === 'x.com' ||
+      host === 'twitter.com' ||
+      host === 'mobile.twitter.com' ||
+      host === 'fxtwitter.com' ||
+      host === 'vxtwitter.com'
+    ) {
+      const segments = u.pathname.split('/').filter(Boolean)
+      if (segments.length >= 3 && segments[1] === 'status' && segments[2]) {
+        return {
+          platform: 'x',
+          url: `https://x.com/${segments[0]}/status/${segments[2]}`,
+        }
+      }
+      if (segments.length >= 1) {
+        return {
+          platform: 'x',
+          url: `https://x.com/${segments.join('/')}`,
+        }
+      }
+    }
+
+    if (
+      host === 'pin.it' ||
+      host === 'pinterest.com' ||
+      host.endsWith('.pinterest.com')
+    ) {
+      if (host === 'pin.it') {
+        return {
+          platform: 'pinterest',
+          url: u.toString().split('?')[0],
+        }
+      }
+      const segments = u.pathname.split('/').filter(Boolean)
+      if (segments[0] === 'pin' && segments[1]) {
+        return {
+          platform: 'pinterest',
+          url: `https://www.pinterest.com/pin/${segments[1]}/`,
+        }
+      }
+      return {
+        platform: 'pinterest',
         url: u.toString().split('?')[0],
       }
     }
@@ -604,7 +650,9 @@ serve(async (req) => {
     const parsed = parseWatchLaterUrl(url)
     if (!parsed) {
       return new Response(
-        JSON.stringify({ error: 'Enter a valid YouTube or Instagram Reel URL' }),
+        JSON.stringify({
+          error: 'Enter a valid YouTube, Instagram, X, or Pinterest URL',
+        }),
         {
           status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -612,10 +660,86 @@ serve(async (req) => {
       )
     }
 
-    const payload =
-      parsed.platform === 'youtube' && parsed.videoId
-        ? await fetchYouTubeMeta(parsed.url, parsed.videoId)
-        : await fetchInstagramMeta(parsed.url, Boolean(includeStream))
+    let payload: WatchLaterMetaPayload
+    if (parsed.platform === 'youtube' && parsed.videoId) {
+      payload = await fetchYouTubeMeta(parsed.url, parsed.videoId)
+    } else if (parsed.platform === 'instagram') {
+      payload = await fetchInstagramMeta(parsed.url, Boolean(includeStream))
+    } else if (parsed.platform === 'x') {
+      const match = parsed.url.match(/x\.com\/([^/]+)\/status\/(\d+)/i)
+      let title = ''
+      let thumbnailUrl: string | undefined
+      if (match) {
+        try {
+          const res = await fetch(
+            `https://api.fxtwitter.com/${match[1]}/status/${match[2]}`,
+          )
+          if (res.ok) {
+            const json = await res.json()
+            const tweet = json?.tweet
+            if (tweet) {
+              const author = tweet.author?.screen_name
+                ? `@${tweet.author.screen_name}`
+                : match[1]
+              const snippet = String(tweet.text ?? '')
+                .replace(/\s+/g, ' ')
+                .trim()
+              title = snippet
+                ? `${author}: ${snippet.slice(0, 140)}`
+                : `Post by ${author}`
+              thumbnailUrl =
+                tweet.media?.photos?.[0]?.url ??
+                tweet.media?.videos?.[0]?.thumbnail_url
+            }
+          }
+        } catch {
+          // Best-effort
+        }
+      }
+      payload = {
+        platform: 'x',
+        url: parsed.url,
+        title,
+        thumbnailUrl,
+        partial: !title,
+      }
+    } else {
+      let title = ''
+      let thumbnailUrl: string | undefined
+      let canonicalUrl = parsed.url
+      try {
+        const res = await fetch(parsed.url, {
+          redirect: 'follow',
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+          },
+        })
+        if (res.url) canonicalUrl = res.url.split('?')[0]
+        if (res.ok) {
+          const html = await res.text()
+          title = (
+            extractMeta(html, 'og:title') ??
+            extractHtmlTitle(html) ??
+            ''
+          )
+            .replace(/\s*\|\s*Pinterest$/i, '')
+            .trim()
+          thumbnailUrl =
+            extractMeta(html, 'og:image') ??
+            extractMeta(html, 'twitter:image')
+        }
+      } catch {
+        // Best-effort
+      }
+      payload = {
+        platform: 'pinterest',
+        url: canonicalUrl,
+        title,
+        thumbnailUrl,
+        partial: !title,
+      }
+    }
 
     return new Response(JSON.stringify(payload), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

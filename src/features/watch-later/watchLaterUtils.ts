@@ -10,7 +10,7 @@ export const DEFAULT_CATEGORIES = [
   'Entertainment',
 ]
 
-export type WatchLaterFormatFilter = 'all' | 'videos' | 'shortform'
+export type WatchLaterFormatFilter = 'all' | 'videos' | 'shortform' | 'posts'
 
 export const inputClass =
   'w-full h-10 px-3 text-sm text-[#1C1C1C] bg-[#EEF0F2] border border-[#DADDD8] rounded-[6px] placeholder:text-[#575754]/70 focus:bg-[#FAFAFF] focus:border-[#1C1C1C] focus:outline-none transition-colors duration-100'
@@ -22,14 +22,20 @@ export function isPortraitMedia(
   platform: WatchLaterPlatform,
   url: string,
 ): boolean {
-  return platform === 'instagram' || /\/shorts\//i.test(url)
+  return (
+    platform === 'instagram' ||
+    platform === 'pinterest' ||
+    /\/shorts\//i.test(url)
+  )
 }
 
 export function getWatchLaterMediaKind(
   platform: WatchLaterPlatform,
   url: string,
-): 'video' | 'short' | 'reel' {
+): 'video' | 'short' | 'reel' | 'x_post' | 'pinterest_pin' {
   if (platform === 'instagram') return 'reel'
+  if (platform === 'x') return 'x_post'
+  if (platform === 'pinterest') return 'pinterest_pin'
   return /\/shorts\//i.test(url) ? 'short' : 'video'
 }
 

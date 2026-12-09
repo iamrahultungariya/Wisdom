@@ -280,10 +280,15 @@ export function TimePicker({
                   y1={DIAL_CENTER}
                   x2={handEndX}
                   y2={handEndY}
-                  stroke="#1C1C1C"
+                  stroke="var(--color-ink)"
                   strokeWidth="1.5"
                 />
-                <circle cx={DIAL_CENTER} cy={DIAL_CENTER} r="3" fill="#1C1C1C" />
+                <circle
+                  cx={DIAL_CENTER}
+                  cy={DIAL_CENTER}
+                  r="3"
+                  fill="var(--color-ink)"
+                />
               </svg>
 
               {mode === 'hour'

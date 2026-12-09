@@ -6,7 +6,9 @@ import {
   CheckIcon,
   DownloadIcon,
   LogOutIcon,
+  MoonIcon,
   RefreshIcon,
+  SunIcon,
   UserIcon,
 } from '../../components/icons/Icons'
 import { Badge } from '../../components/ui/Badge'
@@ -22,6 +24,7 @@ import {
 } from '../../lib/pushNotifications'
 import { usePwaInstall } from '../../lib/pwaInstall'
 import { getSupabaseClient } from '../../lib/supabase'
+import { useAppStore, type ThemeMode } from '../../store/useAppStore'
 
 interface ProfileViewProps {
   user: User | null
@@ -57,6 +60,8 @@ export function ProfileView({
   const [pushStatus, setPushStatus] = useState<PushSupportState>('default')
   const [pushBusy, setPushBusy] = useState(false)
   const { canInstall, installed, isIos, triggerInstall } = usePwaInstall()
+  const theme = useAppStore((s) => s.theme)
+  const setTheme = useAppStore((s) => s.setTheme)
 
   useEffect(() => {
     void getPushStatus().then(setPushStatus)
@@ -250,6 +255,50 @@ export function ProfileView({
             </Button>
           </div>
         )}
+      </section>
+
+      {/* Appearance Card */}
+      <section className="rounded-[12px] border border-[#DADDD8] bg-[#FAFAFF] p-5 sm:p-6 surface-specular flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-sm font-semibold text-[#1C1C1C]">Appearance</h2>
+          <p className="text-xs text-[#575754] mt-0.5">
+            Choose Light, Dark, or follow your device system setting.
+          </p>
+        </div>
+
+        <div
+          role="radiogroup"
+          aria-label="Theme mode"
+          className="inline-flex items-center gap-1 p-1 rounded-[8px] bg-[#EEF0F2] border border-[#DADDD8] self-start sm:self-auto"
+        >
+          {(
+            [
+              { id: 'light', label: 'Light', icon: <SunIcon size={13} /> },
+              { id: 'dark', label: 'Dark', icon: <MoonIcon size={13} /> },
+              { id: 'system', label: 'System', icon: null },
+            ] as Array<{ id: ThemeMode; label: string; icon: React.ReactNode }>
+          ).map((opt) => {
+            const active = theme === opt.id
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setTheme(opt.id)}
+                className={[
+                  'px-3 py-1.5 text-xs font-medium rounded-[6px] inline-flex items-center gap-1.5 transition-colors duration-100 cursor-pointer border',
+                  active
+                    ? 'bg-[#FAFAFF] text-[#1C1C1C] border-[#DADDD8] surface-specular'
+                    : 'text-[#575754] border-transparent hover:text-[#1C1C1C]',
+                ].join(' ')}
+              >
+                {opt.icon}
+                <span>{opt.label}</span>
+              </button>
+            )
+          })}
+        </div>
       </section>
 
       {/* Cross-Device Sync & Local Cache Card */}

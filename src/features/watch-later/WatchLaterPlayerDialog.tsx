@@ -9,7 +9,9 @@ import {
   ChevronRightIcon,
   CloseIcon,
   InstagramIcon,
+  PinterestIcon,
   ScheduleIcon,
+  XPlatformIcon,
   YouTubeIcon,
 } from '../../components/icons/Icons'
 import { Badge } from '../../components/ui/Badge'
@@ -227,15 +229,23 @@ export function WatchLaterPlayerDialog({
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#1C1C1C] text-[#FAFAFF] shrink-0">
                       {item.platform === 'youtube' ? (
                         <YouTubeIcon size={11} />
-                      ) : (
+                      ) : item.platform === 'instagram' ? (
                         <InstagramIcon size={11} />
+                      ) : item.platform === 'x' ? (
+                        <XPlatformIcon size={11} />
+                      ) : (
+                        <PinterestIcon size={11} />
                       )}
                       <span>
                         {mediaKind === 'short'
                           ? 'Short'
                           : mediaKind === 'reel'
                             ? 'Reel'
-                            : 'Video'}
+                            : mediaKind === 'x_post'
+                              ? 'X Post'
+                              : mediaKind === 'pinterest_pin'
+                                ? 'Pin'
+                                : 'Video'}
                       </span>
                     </span>
                     <RadixDialog.Title className="text-sm sm:text-base font-semibold tracking-[-0.015em] text-[#1C1C1C] truncate">
@@ -308,12 +318,57 @@ export function WatchLaterPlayerDialog({
                           isPortrait={isPortrait}
                           onEnded={handlePlaybackEnded}
                         />
-                      ) : (
+                      ) : item.platform === 'instagram' ? (
                         <InstagramReelPlayer
                           key={item.id}
                           url={item.url}
                           title={item.title}
                         />
+                      ) : (
+                        <div className="w-full rounded-[10px] border border-[#DADDD8] bg-[#EEF0F2] overflow-hidden">
+                          {item.thumbnailUrl ? (
+                            <img
+                              src={item.thumbnailUrl}
+                              alt={item.title}
+                              className={
+                                item.platform === 'pinterest'
+                                  ? 'w-full max-h-[68vh] object-contain bg-[#1C1C1C]/95'
+                                  : 'w-full max-h-[55vh] object-cover'
+                              }
+                            />
+                          ) : (
+                            <div className="py-16 flex flex-col items-center justify-center gap-2 text-[#575754]">
+                              {item.platform === 'x' ? (
+                                <XPlatformIcon size={32} />
+                              ) : (
+                                <PinterestIcon size={32} />
+                              )}
+                              <span className="text-xs font-medium">
+                                {item.platform === 'x'
+                                  ? 'X Post Preview'
+                                  : 'Pinterest Pin'}
+                              </span>
+                            </div>
+                          )}
+                          <div className="p-4 bg-[#FAFAFF] border-t border-[#DADDD8] flex items-center justify-between gap-3">
+                            <p className="text-sm font-medium text-[#1C1C1C] leading-[1.45]">
+                              {item.title}
+                            </p>
+                            <a
+                              href={item.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-medium bg-[#1C1C1C] text-[#FAFAFF] hover:opacity-90 transition-opacity"
+                            >
+                              <span>
+                                {item.platform === 'x'
+                                  ? 'Open on X'
+                                  : 'Open on Pinterest'}
+                              </span>
+                              <ArrowUpRightIcon size={13} />
+                            </a>
+                          </div>
+                        </div>
                       )}
 
                       {/* Queue Navigation Bar */}

@@ -84,6 +84,52 @@ export function parseWatchLaterUrl(raw: string): ParsedWatchLaterUrl | null {
       }
     }
 
+    if (
+      host === 'x.com' ||
+      host === 'twitter.com' ||
+      host === 'mobile.twitter.com' ||
+      host === 'fxtwitter.com' ||
+      host === 'vxtwitter.com'
+    ) {
+      const segments = u.pathname.split('/').filter(Boolean)
+      if (segments.length >= 3 && segments[1] === 'status' && segments[2]) {
+        return {
+          platform: 'x',
+          url: `https://x.com/${segments[0]}/status/${segments[2]}`,
+        }
+      }
+      if (segments.length >= 1) {
+        return {
+          platform: 'x',
+          url: `https://x.com/${segments.join('/')}`,
+        }
+      }
+    }
+
+    if (
+      host === 'pin.it' ||
+      host === 'pinterest.com' ||
+      host.endsWith('.pinterest.com')
+    ) {
+      if (host === 'pin.it') {
+        return {
+          platform: 'pinterest',
+          url: u.toString().split('?')[0],
+        }
+      }
+      const segments = u.pathname.split('/').filter(Boolean)
+      if (segments[0] === 'pin' && segments[1]) {
+        return {
+          platform: 'pinterest',
+          url: `https://www.pinterest.com/pin/${segments[1]}/`,
+        }
+      }
+      return {
+        platform: 'pinterest',
+        url: u.toString().split('?')[0],
+      }
+    }
+
     return null
   } catch {
     return null
@@ -221,15 +267,137 @@ async function fetchInstagramClientFallback(
   }
 }
 
+async function fetchXClientFallback(
+  parsed: ParsedWatchLaterUrl,
+): Promise<FetchedWatchLaterMeta> {
+  const match = parsed.url.match(/x\.com\/([^/]+)\/status\/(\d+)/i)
+  if (match) {
+    const [, user, statusId] = match
+    try {
+      const res = await fetch(
+        `https://api.fxtwitter.com/${user}/status/${statusId}`,
+      )
+      if (res.ok) {
+        const json = (await res.json()) as {
+          tweet?: {
+            text?: string
+            author?: { name?: string; screen_name?: string }
+            media?: {
+              photos?: Array<{ url?: string }>
+              videos?: Array<{ thumbnail_url?: string }>
+            }
+          }
+        }
+        const tweet = json.tweet
+        if (tweet) {
+          const author = tweet.author?.screen_name
+            ? `@${tweet.author.screen_name}`
+            : user
+          const snippet = (tweet.text ?? '').replace(/\s+/g, ' ').trim()
+          const title = snippet
+            ? `${author}: ${snippet.slice(0, 140)}`
+            : `Post by ${author}`
+          const thumbnailUrl =
+            tweet.media?.photos?.[0]?.url ??
+            tweet.media?.videos?.[0]?.thumbnail_url
+          return {
+            platform: 'x',
+            url: parsed.url,
+            title,
+            thumbnailUrl,
+            partial: !title,
+          }
+        }
+      }
+    } catch {
+      // Fall through to Microlink
+    }
+  }
+
+  try {
+    const res = await fetch(
+      `https://api.microlink.io/?url=${encodeURIComponent(parsed.url)}`,
+    )
+    if (res.ok) {
+      const json = (await res.json()) as {
+        status?: string
+        data?: { title?: string; description?: string; image?: { url?: string } }
+      }
+      if (json.status === 'success' && json.data) {
+        const title = (
+          json.data.description ||
+          json.data.title ||
+          ''
+        ).trim()
+        return {
+          platform: 'x',
+          url: parsed.url,
+          title: title.slice(0, 180),
+          thumbnailUrl: json.data.image?.url,
+          partial: !title,
+        }
+      }
+    }
+  } catch {
+    // Best-effort fallback
+  }
+
+  return {
+    platform: 'x',
+    url: parsed.url,
+    title: '',
+    partial: true,
+  }
+}
+
+async function fetchPinterestClientFallback(
+  parsed: ParsedWatchLaterUrl,
+): Promise<FetchedWatchLaterMeta> {
+  try {
+    const res = await fetch(
+      `https://api.microlink.io/?url=${encodeURIComponent(parsed.url)}`,
+    )
+    if (res.ok) {
+      const json = (await res.json()) as {
+        status?: string
+        data?: { title?: string; image?: { url?: string } }
+      }
+      if (json.status === 'success' && json.data) {
+        const title = (json.data.title ?? '')
+          .replace(/\s*\|\s*Pinterest$/i, '')
+          .trim()
+        return {
+          platform: 'pinterest',
+          url: parsed.url,
+          title,
+          thumbnailUrl: json.data.image?.url,
+          partial: !title,
+        }
+      }
+    }
+  } catch {
+    // Best-effort fallback
+  }
+
+  return {
+    platform: 'pinterest',
+    url: parsed.url,
+    title: '',
+    partial: true,
+  }
+}
+
 export async function fetchWatchLaterMeta(
   rawUrl: string,
 ): Promise<FetchedWatchLaterMeta> {
   const parsed = parseWatchLaterUrl(rawUrl)
   if (!parsed) {
-    throw new Error('Paste a valid YouTube video/Shorts or Instagram Reel URL.')
+    throw new Error(
+      'Paste a valid YouTube, Instagram, X, or Pinterest URL.',
+    )
   }
 
-  // 1. Try Supabase Edge Function (gets YT duration + IG embed/og meta + inlined thumbnail)
+  // 1. Try Supabase Edge Function (gets YT duration + IG/X/Pinterest meta + inlined thumbnail)
   let edgeResult: FetchedWatchLaterMeta | null = null
   const supabase = getSupabaseClient()
   if (supabase) {
@@ -255,7 +423,11 @@ export async function fetchWatchLaterMeta(
   const fallback =
     parsed.platform === 'youtube'
       ? await fetchYouTubeClientFallback(parsed)
-      : await fetchInstagramClientFallback(parsed)
+      : parsed.platform === 'instagram'
+        ? await fetchInstagramClientFallback(parsed)
+        : parsed.platform === 'x'
+          ? await fetchXClientFallback(parsed)
+          : await fetchPinterestClientFallback(parsed)
 
   if (edgeResult) {
     const title = edgeResult.title || fallback.title

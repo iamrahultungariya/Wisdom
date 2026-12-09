@@ -300,9 +300,11 @@ export function WatchLaterView({
         return false
       }
       if (formatFilter !== 'all') {
+        const isPost = item.platform === 'x' || item.platform === 'pinterest'
+        if (formatFilter === 'posts' && !isPost) return false
         const portrait = isPortraitMedia(item.platform, item.url)
-        if (formatFilter === 'shortform' && !portrait) return false
-        if (formatFilter === 'videos' && portrait) return false
+        if (formatFilter === 'shortform' && (isPost || !portrait)) return false
+        if (formatFilter === 'videos' && (isPost || portrait)) return false
       }
       if (q) {
         const hay =
@@ -499,6 +501,8 @@ export function WatchLaterView({
               { value: 'all', label: 'All Apps' },
               { value: 'youtube', label: 'YouTube' },
               { value: 'instagram', label: 'Instagram' },
+              { value: 'x', label: 'X (Twitter)' },
+              { value: 'pinterest', label: 'Pinterest' },
             ]}
             searchPlaceholder="Search app..."
             align="right"
@@ -516,6 +520,7 @@ export function WatchLaterView({
               { value: 'all', label: 'All' },
               { value: 'videos', label: 'Videos' },
               { value: 'shortform', label: 'Shorts & Reels' },
+              { value: 'posts', label: 'X & Pins' },
             ] as const
           ).map((opt) => (
             <button

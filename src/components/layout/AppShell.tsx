@@ -12,11 +12,13 @@ import {
   CalendarIcon,
   ChevronDownIcon,
   MoneyIcon,
+  MoonIcon,
   MoreHorizontalIcon,
   PostsIcon,
   RefreshIcon,
   ScheduleIcon,
   SearchIcon,
+  SunIcon,
   UserIcon,
   YouTubeIcon,
 } from '../icons/Icons'
@@ -77,6 +79,18 @@ function HeaderActions({
 }) {
   const activeModule = useAppStore((s) => s.activeModule)
   const setActiveModule = useAppStore((s) => s.setActiveModule)
+  const theme = useAppStore((s) => s.theme)
+  const setTheme = useAppStore((s) => s.setTheme)
+
+  const isDark =
+    theme === 'dark' ||
+    (theme === 'system' &&
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches)
+
+  function toggleTheme() {
+    setTheme(isDark ? 'light' : 'dark')
+  }
 
   async function handleManualSync() {
     const res = await syncWithSupabase()
@@ -98,6 +112,16 @@ function HeaderActions({
   if (!user) {
     return (
       <div className="flex items-center gap-1.5 shrink-0">
+        <button
+          type="button"
+          onClick={toggleTheme}
+          title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+          className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] border bg-[#EEF0F2] text-[#575754] hover:text-[#1C1C1C] border-[#DADDD8] hover:bg-[#ECEBE4] transition-colors cursor-pointer"
+        >
+          {isDark ? <SunIcon size={14} /> : <MoonIcon size={14} />}
+        </button>
+
         <button
           type="button"
           onClick={onOpenSignIn}
@@ -155,6 +179,16 @@ function HeaderActions({
 
   return (
     <div className="flex items-center gap-1.5 shrink-0">
+      <button
+        type="button"
+        onClick={toggleTheme}
+        title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+        aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+        className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] border bg-[#EEF0F2] text-[#575754] hover:text-[#1C1C1C] border-[#DADDD8] hover:bg-[#ECEBE4] transition-colors cursor-pointer"
+      >
+        {isDark ? <SunIcon size={14} /> : <MoonIcon size={14} />}
+      </button>
+
       <button
         type="button"
         onClick={() => void handleManualSync()}

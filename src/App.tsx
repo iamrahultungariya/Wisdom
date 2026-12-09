@@ -177,6 +177,30 @@ export function App() {
     window.history.replaceState({}, '', '/')
   }, [setActiveModule])
 
+  const theme = useAppStore((s) => s.theme)
+  const [systemDark, setSystemDark] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia('(prefers-color-scheme: dark)').matches
+      : false,
+  )
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+
+  const isDark = theme === 'dark' || (theme === 'system' && systemDark)
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark)
+    const metaTheme = document.querySelector('meta[name="theme-color"]')
+    if (metaTheme) {
+      metaTheme.setAttribute('content', isDark ? '#111113' : '#1C1C1C')
+    }
+  }, [isDark])
+
   const handleConsumeShare = useCallback(() => {
     setSharedWatchLater(null)
   }, [])
@@ -224,7 +248,7 @@ export function App() {
               </AppShell>
             )}
             <Toaster
-              theme="light"
+              theme={isDark ? 'dark' : 'light'}
               position="bottom-right"
               toastOptions={{
                 className:

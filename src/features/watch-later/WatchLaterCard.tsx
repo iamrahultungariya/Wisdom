@@ -4,9 +4,11 @@ import {
   CheckIcon,
   EditIcon,
   InstagramIcon,
+  PinterestIcon,
   PlayIcon,
   ScheduleIcon,
   TrashIcon,
+  XPlatformIcon,
   YouTubeIcon,
 } from '../../components/icons/Icons'
 import { Badge } from '../../components/ui/Badge'
@@ -74,15 +76,23 @@ export function WatchLaterCard({
           >
             {item.platform === 'youtube' ? (
               <YouTubeIcon size={26} />
-            ) : (
+            ) : item.platform === 'instagram' ? (
               <InstagramIcon size={26} />
+            ) : item.platform === 'x' ? (
+              <XPlatformIcon size={26} />
+            ) : (
+              <PinterestIcon size={26} />
             )}
             <span className="text-[11px] font-medium">
               {item.platform === 'youtube'
                 ? /\/shorts\//i.test(item.url)
                   ? 'YouTube Short'
                   : 'YouTube Video'
-                : 'Instagram Reel'}
+                : item.platform === 'instagram'
+                  ? 'Instagram Reel'
+                  : item.platform === 'x'
+                    ? 'X Post'
+                    : 'Pinterest Pin'}
             </span>
           </div>
         )}
@@ -91,10 +101,22 @@ export function WatchLaterCard({
         <span className="absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#1C1C1C]/85 text-[#FAFAFF] backdrop-blur-xs">
           {item.platform === 'youtube' ? (
             <YouTubeIcon size={11} />
-          ) : (
+          ) : item.platform === 'instagram' ? (
             <InstagramIcon size={11} />
+          ) : item.platform === 'x' ? (
+            <XPlatformIcon size={11} />
+          ) : (
+            <PinterestIcon size={11} />
           )}
-          <span>{item.platform === 'youtube' ? 'YouTube' : 'Reel'}</span>
+          <span>
+            {item.platform === 'youtube'
+              ? 'YouTube'
+              : item.platform === 'instagram'
+                ? 'Reel'
+                : item.platform === 'x'
+                  ? 'X'
+                  : 'Pin'}
+          </span>
         </span>
 
         {/* Duration pill */}

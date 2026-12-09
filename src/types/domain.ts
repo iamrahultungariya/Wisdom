@@ -149,7 +149,7 @@ export interface YouTubeScript {
   updatedAt: number
 }
 
-export type WatchLaterPlatform = 'youtube' | 'instagram'
+export type WatchLaterPlatform = 'youtube' | 'instagram' | 'x' | 'pinterest'
 
 export interface WatchLaterPlaylist {
   id: string

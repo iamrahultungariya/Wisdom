@@ -78,7 +78,7 @@ export function WatchLaterItemDialog({
 
   async function handleFetch(rawUrl = url) {
     if (!rawUrl.trim()) {
-      setError('Paste a YouTube video/Shorts or Instagram Reel URL first.')
+      setError('Paste a YouTube, Instagram, X, or Pinterest URL first.')
       return
     }
     setError(null)
@@ -99,10 +99,10 @@ export function WatchLaterItemDialog({
         toast.info(
           meta.platform === 'instagram'
             ? 'Instagram hid the title — type your own title below.'
-            : 'Fetched thumbnail — enter or edit the title below.',
+            : 'Fetched details — enter or edit the title below.',
         )
       } else {
-        toast.success('Fetched video details')
+        toast.success('Fetched post details')
       }
     } catch (err) {
       setError(
