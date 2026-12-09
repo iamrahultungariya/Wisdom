@@ -395,11 +395,7 @@ export function MoneyView() {
                         : 'bg-[#BE123C]/10 text-[#BE123C] border-[#BE123C]/25',
                     ].join(' ')}
                   >
-                    {isCredit ? (
-                      <ArrowDownLeftIcon size={15} />
-                    ) : (
-                      <ArrowUpRightIcon size={15} />
-                    )}
+                    <CategoryIcon icon={catIcon} size={15} />
                   </div>
 
                   <div className="min-w-0 flex-1">
