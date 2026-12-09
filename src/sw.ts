@@ -36,11 +36,17 @@ self.addEventListener('message', (event) => {
 })
 clientsClaim()
 
-precacheAndRoute(self.__WB_MANIFEST)
+const manifest = self.__WB_MANIFEST
+precacheAndRoute(manifest)
 cleanupOutdatedCaches()
 
-const navigationHandler = createHandlerBoundToURL('/index.html')
-registerRoute(new NavigationRoute(navigationHandler))
+const precachedIndexUrl = manifest
+  .map((entry) => (typeof entry === 'string' ? entry : entry.url))
+  .find((url) => url === '/index.html' || url === 'index.html')
+if (precachedIndexUrl) {
+  const navigationHandler = createHandlerBoundToURL(precachedIndexUrl)
+  registerRoute(new NavigationRoute(navigationHandler))
+}
 
 const SW_META_DB = 'wisdom_sw_meta'
 const SW_META_STORE = 'kv'
