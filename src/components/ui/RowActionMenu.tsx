@@ -66,7 +66,7 @@ export function RowActionMenu({ items, ariaLabel }: RowActionMenuProps) {
         aria-expanded={open}
         aria-label={ariaLabel}
         onClick={handleToggle}
-        className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] text-[#575754] hover:text-[#1C1C1C] hover:bg-[#ECEBE4] transition-colors duration-100 cursor-pointer"
+        className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] text-[#2E2E2B] bg-[#EEF0F2]/70 border border-[#DADDD8]/80 hover:text-[#1C1C1C] hover:bg-[#ECEBE4] hover:border-[#BDBDB6] transition-colors duration-100 cursor-pointer"
       >
         <MoreVerticalIcon size={16} />
       </button>

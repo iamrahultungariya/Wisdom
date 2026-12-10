@@ -9,6 +9,7 @@ import {
   ChevronDownIcon,
   CloseIcon,
   EditIcon,
+  IpoIcon,
   PlusIcon,
   TrashIcon,
 } from '../../components/icons/Icons'
@@ -48,6 +49,12 @@ const ACCOUNT_OPTIONS: Array<{ value: AccountKind; label: string }> = [
   { value: 'bank', label: 'Bank' },
   { value: 'cash', label: 'Cash' },
 ]
+
+const CATEGORY_PRESETS = ['General', 'IPO', 'Salary', 'Food', 'Travel', 'Bills'] as const
+
+function isIpoCategory(category: string): boolean {
+  return /\bipo\b/i.test(category)
+}
 
 const inputClass =
   'w-full h-10 px-3 text-sm text-[#1C1C1C] bg-[#EEF0F2] border border-[#DADDD8] rounded-[6px] placeholder:text-[#575754]/70 focus:bg-[#FAFAFF] focus:border-[#1C1C1C] focus:outline-none transition-colors duration-100'
@@ -372,6 +379,7 @@ export function MoneyView() {
               tx.category,
               customMoneyCategories,
             )
+            const isIpo = isIpoCategory(tx.category)
             return (
               <m.div
                 key={tx.id}
@@ -390,9 +398,11 @@ export function MoneyView() {
                   <div
                     className={[
                       'h-8 w-8 rounded-[6px] border flex items-center justify-center shrink-0',
-                      isCredit
-                        ? 'bg-[#15803D]/10 text-[#15803D] border-[#15803D]/25'
-                        : 'bg-[#BE123C]/10 text-[#BE123C] border-[#BE123C]/25',
+                      isIpo
+                        ? 'bg-[#1D4ED8]/10 text-[#1D4ED8] border-[#1D4ED8]/25'
+                        : isCredit
+                          ? 'bg-[#15803D]/10 text-[#15803D] border-[#15803D]/25'
+                          : 'bg-[#BE123C]/10 text-[#BE123C] border-[#BE123C]/25',
                     ].join(' ')}
                   >
                     <CategoryIcon icon={catIcon} size={15} />
@@ -754,6 +764,27 @@ function MoneyEntryForm({
             onChange={(e) => setNote(e.target.value)}
             className={inputClass}
           />
+          <div className="mt-1.5 flex flex-wrap gap-1">
+            {CATEGORY_PRESETS.map((preset) => {
+              const active = category.trim().toLowerCase() === preset.toLowerCase()
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setCategory(preset)}
+                  className={[
+                    'inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] text-[11px] font-medium border transition-colors cursor-pointer',
+                    active
+                      ? 'bg-[#1C1C1C] text-[#FAFAFF] border-[#1C1C1C]'
+                      : 'bg-[#EEF0F2] text-[#575754] border-[#DADDD8] hover:text-[#1C1C1C]',
+                  ].join(' ')}
+                >
+                  {preset === 'IPO' && <IpoIcon size={11} />}
+                  <span>{preset}</span>
+                </button>
+              )
+            })}
+          </div>
         </div>
         <div>
           <label

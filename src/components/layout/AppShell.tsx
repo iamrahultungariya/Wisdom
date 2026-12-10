@@ -77,7 +77,7 @@ function HeaderActions({
   user: User | null
   onOpenSignIn: () => void
 }) {
-  const activeModule = useAppStore((s) => s.activeModule)
+  const profileActive = useAppStore((s) => s.activeModule === 'profile')
   const setActiveModule = useAppStore((s) => s.setActiveModule)
   const theme = useAppStore((s) => s.theme)
   const setTheme = useAppStore((s) => s.setTheme)
@@ -101,7 +101,6 @@ function HeaderActions({
     }
   }
 
-  const profileActive = activeModule === 'profile'
   const displayName =
     typeof user?.user_metadata?.full_name === 'string' &&
     user.user_metadata.full_name.trim()

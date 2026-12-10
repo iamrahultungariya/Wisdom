@@ -84,6 +84,35 @@ const MODULE_COMMANDS: Array<{
 ]
 
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
+  return (
+    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
+      {open && (
+        <RadixDialog.Portal>
+          <RadixDialog.Overlay asChild>
+            <div
+              onClick={() => onOpenChange(false)}
+              className="fixed inset-0 z-50 bg-[#1C1C1C]/25"
+            />
+          </RadixDialog.Overlay>
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget) onOpenChange(false)
+            }}
+            className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4"
+          >
+            <CommandPaletteBody onOpenChange={onOpenChange} />
+          </div>
+        </RadixDialog.Portal>
+      )}
+    </RadixDialog.Root>
+  )
+}
+
+function CommandPaletteBody({
+  onOpenChange,
+}: {
+  onOpenChange: (open: boolean) => void
+}) {
   const setActiveModule = useAppStore((s) => s.setActiveModule)
   const setSelectedDate = useAppStore((s) => s.setSelectedDate)
   const setPendingWatchLaterPlayId = useAppStore(
@@ -94,32 +123,25 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const [activeIndex, setActiveIndex] = useState(0)
 
   const watchLaterItems = useLiveQuery(
-    () => (open ? db.watchLaterItems.orderBy('createdAt').reverse().limit(40).toArray() : []),
-    [open],
+    () => db.watchLaterItems.orderBy('createdAt').reverse().limit(40).toArray(),
+    [],
     [],
   )
   const scheduleBlocks = useLiveQuery(
-    () => (open ? db.scheduleBlocks.orderBy('createdAt').reverse().limit(30).toArray() : []),
-    [open],
+    () => db.scheduleBlocks.orderBy('createdAt').reverse().limit(30).toArray(),
+    [],
     [],
   )
   const youtubeScripts = useLiveQuery(
-    () => (open ? db.youtubeScripts.orderBy('updatedAt').reverse().limit(25).toArray() : []),
-    [open],
+    () => db.youtubeScripts.orderBy('updatedAt').reverse().limit(25).toArray(),
+    [],
     [],
   )
   const transactions = useLiveQuery(
-    () => (open ? db.transactions.orderBy('createdAt').reverse().limit(25).toArray() : []),
-    [open],
+    () => db.transactions.orderBy('createdAt').reverse().limit(25).toArray(),
+    [],
     [],
   )
-
-  useEffect(() => {
-    if (open) {
-      setQuery('')
-      setActiveIndex(0)
-    }
-  }, [open])
 
   const allItems = useMemo<CommandItem[]>(() => {
     const list: CommandItem[] = []
@@ -244,21 +266,14 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   }
 
   return (
-    <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
-      {open && (
-        <RadixDialog.Portal>
-          <RadixDialog.Overlay asChild>
-            <div className="fixed inset-0 z-50 bg-[#1C1C1C]/30 backdrop-blur-[1px]" />
-          </RadixDialog.Overlay>
-          <RadixDialog.Content asChild>
-            <div className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4 pointer-events-none">
-              <m.div
-                initial={{ opacity: 0, y: -6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.1, ease: 'easeOut' }}
-                onKeyDown={handleKeyDown}
-                className="pointer-events-auto w-full max-w-lg overflow-hidden bg-[#FAFAFF] border border-[#DADDD8] rounded-[16px] shadow-[0_16px_40px_rgba(28,28,28,0.16)]"
-              >
+    <RadixDialog.Content asChild>
+      <m.div
+        initial={{ opacity: 0, y: -6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.1, ease: 'easeOut' }}
+        onKeyDown={handleKeyDown}
+        className="w-full max-w-lg overflow-hidden bg-[#FAFAFF] border border-[#DADDD8] rounded-[16px] shadow-[0_16px_40px_rgba(28,28,28,0.16)]"
+      >
                 <RadixDialog.Title className="sr-only">
                   Command Palette
                 </RadixDialog.Title>
@@ -344,16 +359,12 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                   )}
                 </div>
 
-                {/* Footer Hint */}
-                <div className="flex items-center justify-between px-4 py-2 bg-[#EEF0F2]/60 border-t border-[#DADDD8] text-[10px] text-[#575754]">
-                  <span>↑↓ Navigate · ↵ Open</span>
-                  <span>Ctrl + K to toggle</span>
-                </div>
-              </m.div>
-            </div>
-          </RadixDialog.Content>
-        </RadixDialog.Portal>
-      )}
-    </RadixDialog.Root>
+        {/* Footer Hint */}
+        <div className="flex items-center justify-between px-4 py-2 bg-[#EEF0F2]/60 border-t border-[#DADDD8] text-[10px] text-[#575754]">
+          <span>↑↓ Navigate · ↵ Open</span>
+          <span>Ctrl + K to toggle</span>
+        </div>
+      </m.div>
+    </RadixDialog.Content>
   )
 }

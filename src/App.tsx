@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { domAnimation, LazyMotion, MotionConfig } from 'framer-motion'
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useState } from 'react'
 import { Toaster } from 'sonner'
 import { AppShell } from './components/layout/AppShell'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
 import { useAuth } from './features/auth/useAuth'
+import { startReminderEngine } from './lib/reminderEngine'
 import { useAppStore } from './store/useAppStore'
 
 const AuthPage = lazy(() =>
@@ -64,7 +65,7 @@ const queryClient = new QueryClient({
   },
 })
 
-function ActiveWorkspace({
+const ActiveWorkspace = memo(function ActiveWorkspace({
   user,
   configured,
   syncStatus,
@@ -113,7 +114,7 @@ function ActiveWorkspace({
         />
       )
   }
-}
+})
 
 export function App() {
   const {
@@ -203,6 +204,10 @@ export function App() {
 
   const handleConsumeShare = useCallback(() => {
     setSharedWatchLater(null)
+  }, [])
+
+  useEffect(() => {
+    return startReminderEngine()
   }, [])
 
   const showAuthPage =

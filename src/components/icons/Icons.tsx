@@ -221,9 +221,9 @@ export function UserIcon({ size = 15, ...props }: IconProps) {
 export function MoreVerticalIcon({ size = 16, ...props }: IconProps) {
   return (
     <svg {...createIconProps(size, props)}>
-      <circle cx="12" cy="5.5" r="1" fill="currentColor" stroke="none" />
-      <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
-      <circle cx="12" cy="18.5" r="1" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="5.5" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="18.5" r="1.4" fill="currentColor" stroke="none" />
     </svg>
   )
 }
@@ -401,6 +401,16 @@ export function MoonIcon({ size = 16, ...props }: IconProps) {
   return (
     <svg {...createIconProps(size, props)}>
       <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+    </svg>
+  )
+}
+
+export function IpoIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <path d="M3 17l6-6 4 4 7-7" />
+      <path d="M15 8h5v5" />
+      <path d="M3 20.5h18" />
     </svg>
   )
 }

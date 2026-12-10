@@ -36,6 +36,38 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   return outputArray
 }
 
+async function getSwReady(
+  timeoutMs = 3000,
+): Promise<ServiceWorkerRegistration | null> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+    return null
+  }
+  try {
+    return await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<null>((resolve) =>
+        window.setTimeout(() => resolve(null), timeoutMs),
+      ),
+    ])
+  } catch {
+    return null
+  }
+}
+
+export async function requestNotificationPermissionSoft(): Promise<NotificationPermission | 'unsupported'> {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
+    return 'unsupported'
+  }
+  if (Notification.permission !== 'default') {
+    return Notification.permission
+  }
+  try {
+    return await Notification.requestPermission()
+  } catch {
+    return Notification.permission
+  }
+}
+
 export async function getPushStatus(): Promise<PushSupportState> {
   if (!isPushSupported()) return 'unsupported'
   if (!isVapidConfigured()) return 'missing_vapid'
@@ -44,7 +76,8 @@ export async function getPushStatus(): Promise<PushSupportState> {
   if (Notification.permission === 'default') return 'default'
 
   try {
-    const reg = await navigator.serviceWorker.ready
+    const reg = await getSwReady(2500)
+    if (!reg) return 'granted'
     const sub = await reg.pushManager.getSubscription()
     return sub ? 'subscribed' : 'granted'
   } catch {
@@ -129,7 +162,7 @@ export async function unsubscribeFromPush(): Promise<void> {
 }
 
 export async function sendTestLocalNotification(): Promise<void> {
-  if (!isPushSupported()) {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
     throw new Error('Notifications are not supported on this browser.')
   }
   if (Notification.permission !== 'granted') {
@@ -138,12 +171,20 @@ export async function sendTestLocalNotification(): Promise<void> {
       throw new Error('Notification permission denied.')
     }
   }
-  const reg = await navigator.serviceWorker.ready
-  await reg.showNotification('Wisdom Reminder Test', {
+  const reg = await getSwReady(2500)
+  if (reg) {
+    await reg.showNotification('Wisdom Reminder Test', {
+      body: 'Notifications are working! Due schedule reminders will appear like this.',
+      icon: '/pwa-192x192.png',
+      badge: '/pwa-192x192.png',
+      tag: 'wisdom-test-notification',
+      data: { url: '/?module=schedule' },
+    })
+    return
+  }
+  new Notification('Wisdom Reminder Test', {
     body: 'Notifications are working! Due schedule reminders will appear like this.',
     icon: '/pwa-192x192.png',
-    badge: '/pwa-192x192.png',
     tag: 'wisdom-test-notification',
-    data: { url: '/?module=schedule' },
   })
 }

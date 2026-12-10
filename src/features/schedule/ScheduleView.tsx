@@ -1,5 +1,6 @@
 import { addDays, format, parseISO } from 'date-fns'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { AnimatePresence, m } from 'framer-motion'
 import { useCallback, useMemo, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import {
@@ -18,6 +19,8 @@ import { RowActionMenu } from '../../components/ui/RowActionMenu'
 import { Select } from '../../components/ui/Select'
 import { TimePicker } from '../../components/ui/TimePicker'
 import { db } from '../../db/dexie'
+import { requestNotificationPermissionSoft } from '../../lib/pushNotifications'
+import { triggerReminderSweep } from '../../lib/reminderEngine'
 import { scheduleEntrySchema } from '../../lib/schemas'
 import { useAppStore } from '../../store/useAppStore'
 import type { CalendarPlan, PostItem, ScheduleBlock } from '../../types/domain'
@@ -360,10 +363,10 @@ export function ScheduleView() {
                         void toggleBlock(block)
                       }}
                       className={[
-                        'h-5 w-5 rounded-[6px] border flex items-center justify-center transition-colors duration-100 cursor-pointer shrink-0',
+                        'h-5 w-5 rounded-[6px] border-[1.5px] flex items-center justify-center transition-colors duration-100 cursor-pointer shrink-0',
                         block.completed
                           ? 'bg-[#15803D] border-[#15803D] text-[#FAFAFF]'
-                          : 'bg-[#EEF0F2] border-[#DADDD8] hover:border-[#1C1C1C]',
+                          : 'bg-[#FAFAFF] border-[#6E6E68] hover:border-[#1C1C1C]',
                       ].join(' ')}
                     >
                       {block.completed && <CheckIcon size={12} />}
@@ -401,36 +404,46 @@ export function ScheduleView() {
                   />
                 </div>
 
-                {isExpanded && (
-                  <div className="mt-2.5 pl-8 space-y-1.5 text-xs text-[#575754]">
-                    <div className="flex flex-wrap items-center gap-2 tabular-nums">
-                      <span className="font-medium text-[#1C1C1C]">
-                        {block.durationMinutes != null
-                          ? `${block.startTime} – ${computeEndTime(block.startTime, block.durationMinutes)}`
-                          : block.startTime}
-                      </span>
-                      {block.durationMinutes != null && (
-                        <Badge tone="neutral" className="tabular-nums">
-                          {formatDuration(block.durationMinutes)}
-                        </Badge>
-                      )}
-                      {block.reminderMinutesBefore != null && (
-                        <Badge tone="accent" className="tabular-nums">
-                          {block.reminderMinutesBefore === 0
-                            ? 'Reminder at start'
-                            : `Reminder ${block.reminderMinutesBefore}m before`}
-                        </Badge>
-                      )}
-                      <span className="text-[#DADDD8]">·</span>
-                      <span>{formatDisplayDate(block.date)}</span>
-                    </div>
-                    {block.notes && (
-                      <p className="text-xs text-[#575754] leading-[1.5]">
-                        {block.notes}
-                      </p>
-                    )}
-                  </div>
-                )}
+                <AnimatePresence initial={false}>
+                  {isExpanded && (
+                    <m.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                      className="overflow-hidden"
+                    >
+                      <div className="pt-2.5 pl-8 space-y-1.5 text-xs text-[#575754]">
+                        <div className="flex flex-wrap items-center gap-2 tabular-nums">
+                          <span className="font-medium text-[#1C1C1C]">
+                            {block.durationMinutes != null
+                              ? `${block.startTime} – ${computeEndTime(block.startTime, block.durationMinutes)}`
+                              : block.startTime}
+                          </span>
+                          {block.durationMinutes != null && (
+                            <Badge tone="neutral" className="tabular-nums">
+                              {formatDuration(block.durationMinutes)}
+                            </Badge>
+                          )}
+                          {block.reminderMinutesBefore != null && (
+                            <Badge tone="accent" className="tabular-nums">
+                              {block.reminderMinutesBefore === 0
+                                ? 'Reminder at start'
+                                : `Reminder ${block.reminderMinutesBefore}m before`}
+                            </Badge>
+                          )}
+                          <span className="text-[#DADDD8]">·</span>
+                          <span>{formatDisplayDate(block.date)}</span>
+                        </div>
+                        {block.notes && (
+                          <p className="text-xs text-[#575754] leading-[1.5]">
+                            {block.notes}
+                          </p>
+                        )}
+                      </div>
+                    </m.div>
+                  )}
+                </AnimatePresence>
               </div>
             )
           })}
@@ -554,10 +567,12 @@ function ScheduleBlockForm({
           reminderAt,
           reminderMinutesBefore,
           reminderSent: reminderChanged ? false : initialBlock.reminderSent,
+          updatedAt: Date.now(),
         })
         toast.success(`Updated "${parsed.data.title}"`)
       } else {
         const id = crypto.randomUUID()
+        const now = Date.now()
         await db.scheduleBlocks.add({
           id,
           ...parsed.data,
@@ -565,7 +580,8 @@ function ScheduleBlockForm({
           reminderMinutesBefore,
           reminderSent: false,
           completed: false,
-          createdAt: Date.now(),
+          createdAt: now,
+          updatedAt: now,
         })
         toast.success(`Scheduled "${parsed.data.title}"`, {
           description: parsed.data.durationMinutes
@@ -578,6 +594,10 @@ function ScheduleBlockForm({
             },
           },
         })
+      }
+      if (reminderAt != null) {
+        triggerReminderSweep()
+        void requestNotificationPermissionSoft()
       }
       onClose()
     } finally {

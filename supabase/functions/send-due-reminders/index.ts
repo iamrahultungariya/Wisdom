@@ -22,6 +22,7 @@ interface DueBlock {
   title: string
   date: string
   start_time: string
+  reminder_at: number | null
   reminder_minutes_before: number | null
 }
 
@@ -75,7 +76,9 @@ serve(async (req) => {
 
     const { data: dueBlocks, error: dueErr } = await supabase
       .from('schedule_blocks')
-      .select('id, user_id, title, date, start_time, reminder_minutes_before')
+      .select(
+        'id, user_id, title, date, start_time, reminder_at, reminder_minutes_before',
+      )
       .lte('reminder_at', nowMs)
       .eq('reminder_sent', false)
       .eq('completed', false)
@@ -129,6 +132,9 @@ serve(async (req) => {
         tag: `wisdom-reminder-${block.id}`,
       })
 
+      let blockSent = 0
+      let transientErrors = 0
+
       for (const sub of userSubs) {
         try {
           await webpush.sendNotification(
@@ -142,15 +148,22 @@ serve(async (req) => {
             payload,
           )
           notificationsSent += 1
+          blockSent += 1
         } catch (err) {
           const statusCode = (err as { statusCode?: number }).statusCode
           if (statusCode === 404 || statusCode === 410) {
             expiredSubIds.push(sub.id)
+          } else {
+            transientErrors += 1
           }
         }
       }
 
-      processedBlockIds.push(block.id)
+      const isStale =
+        block.reminder_at != null && nowMs - block.reminder_at > 86_400_000
+      if (blockSent > 0 || transientErrors === 0 || isStale) {
+        processedBlockIds.push(block.id)
+      }
     }
 
     if (expiredSubIds.length > 0) {
