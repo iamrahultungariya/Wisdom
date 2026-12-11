@@ -79,6 +79,7 @@ export function CalendarView() {
   const selectedDate = useAppStore((s) => s.selectedDate)
   const setSelectedDate = useAppStore((s) => s.setSelectedDate)
   const setActiveModule = useAppStore((s) => s.setActiveModule)
+  const setPendingLinkedPlan = useAppStore((s) => s.setPendingLinkedPlan)
 
   const [monthCursor, setMonthCursor] = useState<Date>(() => {
     try {
@@ -563,6 +564,12 @@ export function CalendarView() {
           <div className="divide-y divide-[#DADDD8]">
             {selectedDayData.plans.map((plan) => {
               const isExpanded = expandedPlanId === plan.id
+              const linkedTasks = selectedDayData.blocks.filter(
+                (b) => b.linkedPlanId === plan.id,
+              )
+              const completedLinkedTasks = linkedTasks.filter(
+                (b) => b.completed,
+              ).length
               const canSettle = Boolean(
                 plan.kind === 'expected_payment' &&
                   plan.expectedAmountInPaise &&
@@ -623,6 +630,11 @@ export function CalendarView() {
                           >
                             {plan.kind.replace('_', ' ')}
                           </Badge>
+                          {linkedTasks.length > 0 && (
+                            <Badge tone="neutral" className="tabular-nums">
+                              {completedLinkedTasks}/{linkedTasks.length} tasks
+                            </Badge>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -657,6 +669,19 @@ export function CalendarView() {
                                 },
                               ]
                             : []),
+                          {
+                            label: 'Add Task',
+                            icon: <PlusIcon size={14} />,
+                            onClick: () => {
+                              setSelectedDate(plan.date)
+                              setPendingLinkedPlan({
+                                id: plan.id,
+                                title: plan.title,
+                                date: plan.date,
+                              })
+                              setActiveModule('schedule')
+                            },
+                          },
                           {
                             label: 'Edit',
                             icon: <EditIcon size={14} />,

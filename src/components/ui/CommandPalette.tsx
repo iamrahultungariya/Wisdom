@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { m } from 'framer-motion'
 import { useEffect, useMemo, useState } from 'react'
 import {
+  BhaktiIcon,
   BookmarkIcon,
   CalendarIcon,
   MoneyIcon,
@@ -74,6 +75,12 @@ const MODULE_COMMANDS: Array<{
     label: 'Money',
     subtitle: 'Manual ledger & balances',
     Icon: MoneyIcon,
+  },
+  {
+    module: 'bhakti',
+    label: 'Bhakti',
+    subtitle: 'Naam jap ruled writing notebook',
+    Icon: BhaktiIcon,
   },
   {
     module: 'profile',

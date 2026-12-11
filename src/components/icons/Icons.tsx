@@ -414,3 +414,14 @@ export function IpoIcon({ size = 16, ...props }: IconProps) {
     </svg>
   )
 }
+
+export function BhaktiIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5v-13Z" />
+      <path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H19" />
+      <path d="M9 7.5h6" />
+      <path d="M9 11.5h6" />
+    </svg>
+  )
+}

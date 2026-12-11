@@ -13,12 +13,16 @@ interface AppUIState {
   selectedDate: string
   accountFilter: AccountKind | 'all'
   pendingWatchLaterPlayId: string | null
+  pendingLinkedPlan: { id: string; title: string; date: string } | null
   customMoneyCategories: MoneyCategoryItem[]
   theme: ThemeMode
   setActiveModule: (module: AppModule) => void
   setSelectedDate: (isoDate: string) => void
   setAccountFilter: (filter: AccountKind | 'all') => void
   setPendingWatchLaterPlayId: (id: string | null) => void
+  setPendingLinkedPlan: (
+    plan: { id: string; title: string; date: string } | null,
+  ) => void
   addCustomMoneyCategory: (name: string, icon: CategoryIconId) => MoneyCategoryItem
   deleteCustomMoneyCategory: (id: string) => void
   setTheme: (theme: ThemeMode) => void
@@ -39,6 +43,7 @@ export const useAppStore = create<AppUIState>()(
       selectedDate: getTodayIsoDate(),
       accountFilter: 'all',
       pendingWatchLaterPlayId: null,
+      pendingLinkedPlan: null,
       customMoneyCategories: [],
       theme: 'light',
 
@@ -46,6 +51,7 @@ export const useAppStore = create<AppUIState>()(
       setSelectedDate: (isoDate) => set({ selectedDate: isoDate }),
       setAccountFilter: (filter) => set({ accountFilter: filter }),
       setPendingWatchLaterPlayId: (id) => set({ pendingWatchLaterPlayId: id }),
+      setPendingLinkedPlan: (plan) => set({ pendingLinkedPlan: plan }),
       setTheme: (theme) => set({ theme }),
       addCustomMoneyCategory: (name, icon) => {
         const trimmed = name.trim()

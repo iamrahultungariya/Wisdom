@@ -20,6 +20,9 @@ export const scheduleEntrySchema = z.object({
     .regex(timeRegex, 'Enter a valid time with 2-digit minutes (00–59)'),
   durationMinutes: z.number().int().min(5).max(720).optional(),
   notes: z.string().trim().max(300).optional(),
+  linkedPlanId: z.string().trim().min(1).optional(),
+  linkedWatchLaterId: z.string().trim().min(1).optional(),
+  linkedPostId: z.string().trim().min(1).optional(),
 })
 
 export const planEntrySchema = z.object({
@@ -123,3 +126,14 @@ export const watchLaterItemSchema = z.object({
 
 export type WatchLaterPlaylistInput = z.infer<typeof watchLaterPlaylistSchema>
 export type WatchLaterItemInput = z.infer<typeof watchLaterItemSchema>
+
+export const bhaktiNotebookSchema = z.object({
+  godName: z.string().trim().min(1, 'God name is required').max(80),
+  target: z
+    .number()
+    .int('Target must be a whole number')
+    .min(1, 'Target must be at least 1')
+    .max(1008, 'Target cannot exceed 1008'),
+})
+
+export type BhaktiNotebookInput = z.infer<typeof bhaktiNotebookSchema>

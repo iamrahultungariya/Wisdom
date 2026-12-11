@@ -11,6 +11,11 @@ import { useAppStore } from './store/useAppStore'
 const AuthPage = lazy(() =>
   import('./features/auth/AuthPage').then((m) => ({ default: m.AuthPage })),
 )
+const BhaktiView = lazy(() =>
+  import('./features/bhakti/BhaktiView').then((m) => ({
+    default: m.BhaktiView,
+  })),
+)
 const CalendarView = lazy(() =>
   import('./features/calendar/CalendarView').then((m) => ({
     default: m.CalendarView,
@@ -103,6 +108,8 @@ const ActiveWorkspace = memo(function ActiveWorkspace({
       )
     case 'money':
       return <MoneyView />
+    case 'bhakti':
+      return <BhaktiView />
     case 'profile':
       return (
         <ProfileView

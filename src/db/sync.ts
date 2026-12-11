@@ -94,6 +94,11 @@ function mapRemoteSchedule(r: Record<string, unknown>): ScheduleBlock {
       r.duration_minutes != null ? Number(r.duration_minutes) : undefined,
     completed: Boolean(r.completed),
     notes: r.notes ? String(r.notes) : undefined,
+    linkedPlanId: r.linked_plan_id ? String(r.linked_plan_id) : undefined,
+    linkedWatchLaterId: r.linked_watch_later_id
+      ? String(r.linked_watch_later_id)
+      : undefined,
+    linkedPostId: r.linked_post_id ? String(r.linked_post_id) : undefined,
     reminderAt: r.reminder_at != null ? Number(r.reminder_at) : undefined,
     reminderMinutesBefore:
       r.reminder_minutes_before != null
@@ -118,6 +123,11 @@ function mapRemotePlan(r: Record<string, unknown>): CalendarPlan {
     expectedType: (r.expected_type as CalendarPlan['expectedType']) ?? undefined,
     completed: Boolean(r.completed),
     notes: r.notes ? String(r.notes) : undefined,
+    linkedPlanId: r.linked_plan_id ? String(r.linked_plan_id) : undefined,
+    linkedWatchLaterId: r.linked_watch_later_id
+      ? String(r.linked_watch_later_id)
+      : undefined,
+    linkedPostId: r.linked_post_id ? String(r.linked_post_id) : undefined,
     reminderAt: r.reminder_at != null ? Number(r.reminder_at) : undefined,
     reminderMinutesBefore:
       r.reminder_minutes_before != null
@@ -552,6 +562,9 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
               duration_minutes: item.durationMinutes ?? null,
               completed: item.completed,
               notes: item.notes ?? null,
+              linked_plan_id: item.linkedPlanId ?? null,
+              linked_watch_later_id: item.linkedWatchLaterId ?? null,
+              linked_post_id: item.linkedPostId ?? null,
               reminder_at: item.reminderAt ?? null,
               reminder_minutes_before: item.reminderMinutesBefore ?? null,
               reminder_sent: item.reminderSent ?? false,
@@ -573,6 +586,9 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
               expected_type: item.expectedType ?? null,
               completed: item.completed,
               notes: item.notes ?? null,
+              linked_plan_id: item.linkedPlanId ?? null,
+              linked_watch_later_id: item.linkedWatchLaterId ?? null,
+              linked_post_id: item.linkedPostId ?? null,
               reminder_at: item.reminderAt ?? null,
               reminder_minutes_before: item.reminderMinutesBefore ?? null,
               reminder_sent: item.reminderSent ?? false,

@@ -5,6 +5,7 @@ export type AppModule =
   | 'youtube'
   | 'watch_later'
   | 'money'
+  | 'bhakti'
   | 'profile'
 
 export type EntryKind =
@@ -45,6 +46,10 @@ export interface ScheduleBlock {
   durationMinutes?: number
   completed: boolean
   notes?: string
+  /** Optional cross-module links */
+  linkedPlanId?: string
+  linkedWatchLaterId?: string
+  linkedPostId?: string
   /** Epoch ms (UTC) when the reminder should fire */
   reminderAt?: number
   /** Minutes before startTime (0 = at start time) */
@@ -67,6 +72,10 @@ export interface CalendarPlan {
   expectedType?: TransactionType
   completed: boolean
   notes?: string
+  /** Optional cross-module links */
+  linkedPlanId?: string
+  linkedWatchLaterId?: string
+  linkedPostId?: string
   /** Epoch ms (UTC) when the reminder should fire */
   reminderAt?: number
   /** Minutes before startTime (0 = at start time) */
@@ -174,4 +183,13 @@ export interface WatchLaterItem {
   watched: boolean
   createdAt: number
   updatedAt: number
+}
+
+/**
+ * Bhakti Naam Jap notebook — strictly stores only notebookId, godName, and target.
+ */
+export interface BhaktiNotebook {
+  notebookId: string
+  godName: string
+  target: number
 }

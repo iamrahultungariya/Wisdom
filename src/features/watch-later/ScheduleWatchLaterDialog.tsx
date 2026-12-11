@@ -115,6 +115,7 @@ export function ScheduleWatchLaterDialog({
         durationMinutes: validation.data.durationMinutes,
         completed: false,
         notes: validation.data.notes,
+        linkedWatchLaterId: item.id,
         createdAt: now,
         updatedAt: now,
       })

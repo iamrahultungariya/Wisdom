@@ -8,6 +8,7 @@ import { APP_VERSION } from '../../lib/version'
 import { useAppStore } from '../../store/useAppStore'
 import type { AppModule } from '../../types/domain'
 import {
+  BhaktiIcon,
   BookmarkIcon,
   CalendarIcon,
   ChevronDownIcon,
@@ -42,6 +43,7 @@ const NAV_ITEMS: Array<{
   { id: 'youtube', label: 'YouTube', Icon: YouTubeIcon },
   { id: 'watch_later', label: 'Watch Later', Icon: BookmarkIcon },
   { id: 'money', label: 'Money', Icon: MoneyIcon },
+  { id: 'bhakti', label: 'Bhakti', Icon: BhaktiIcon },
 ]
 
 const DESKTOP_PRIMARY_NAV = NAV_ITEMS.slice(0, 3)
@@ -65,6 +67,7 @@ const MOBILE_MORE_NAV: Array<{
   { id: 'posts', label: 'Posts', Icon: PostsIcon },
   { id: 'youtube', label: 'YouTube', Icon: YouTubeIcon },
   { id: 'watch_later', label: 'Watch Later', Icon: BookmarkIcon },
+  { id: 'bhakti', label: 'Bhakti', Icon: BhaktiIcon },
   { id: 'profile', label: 'Profile', Icon: UserIcon },
 ]
 

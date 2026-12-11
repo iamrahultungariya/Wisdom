@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type {
+  BhaktiNotebook,
   CalendarPlan,
   MoneyTransaction,
   PostItem,
@@ -37,6 +38,7 @@ class WisdomDatabase extends Dexie {
   youtubeScripts!: EntityTable<YouTubeScript, 'id'>
   watchLaterPlaylists!: EntityTable<WatchLaterPlaylist, 'id'>
   watchLaterItems!: EntityTable<WatchLaterItem, 'id'>
+  bhaktiNotebooks!: EntityTable<BhaktiNotebook, 'notebookId'>
   deletedRecords!: EntityTable<DeletedRecord, 'key'>
 
   constructor() {
@@ -79,6 +81,22 @@ class WisdomDatabase extends Dexie {
       watchLaterPlaylists: 'id, category, name, updatedAt, createdAt',
       watchLaterItems:
         'id, platform, category, playlistId, watched, updatedAt, createdAt',
+      deletedRecords: 'key, table, id, deletedAt',
+    })
+    this.version(5).stores({
+      transactions: 'id, date, type, account, category, createdAt, updatedAt',
+      scheduleBlocks:
+        'id, date, startTime, completed, linkedPlanId, linkedWatchLaterId, createdAt, updatedAt',
+      calendarPlans: 'id, date, kind, completed, createdAt, updatedAt',
+      socialAccounts: 'id, platform, username, fetchedAt, updatedAt, createdAt',
+      posts:
+        'id, status, platform, scheduledDate, socialAccountId, updatedAt, createdAt',
+      youtubeScripts:
+        'id, status, scheduledDate, socialAccountId, updatedAt, createdAt',
+      watchLaterPlaylists: 'id, category, name, updatedAt, createdAt',
+      watchLaterItems:
+        'id, platform, category, playlistId, watched, updatedAt, createdAt',
+      bhaktiNotebooks: 'notebookId',
       deletedRecords: 'key, table, id, deletedAt',
     })
   }

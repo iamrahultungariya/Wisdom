@@ -1,7 +1,7 @@
 import { addDays, format, parseISO } from 'date-fns'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AnimatePresence, m } from 'framer-motion'
-import { useCallback, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import {
   CheckIcon,
@@ -77,12 +77,23 @@ export function ScheduleView() {
   const selectedDate = useAppStore((s) => s.selectedDate)
   const setSelectedDate = useAppStore((s) => s.setSelectedDate)
   const setActiveModule = useAppStore((s) => s.setActiveModule)
+  const pendingLinkedPlan = useAppStore((s) => s.pendingLinkedPlan)
+  const setPendingLinkedPlan = useAppStore((s) => s.setPendingLinkedPlan)
 
   const [retryTick, setRetryTick] = useState(0)
   const [modalOpen, setModalOpen] = useState(false)
   const [editingBlock, setEditingBlock] = useState<ScheduleBlock | null>(null)
   const [deletingBlock, setDeletingBlock] = useState<ScheduleBlock | null>(null)
   const [expandedBlockId, setExpandedBlockId] = useState<string | null>(null)
+  const [prefillPlanId, setPrefillPlanId] = useState<string | undefined>(undefined)
+
+  useEffect(() => {
+    if (!pendingLinkedPlan) return
+    setEditingBlock(null)
+    setPrefillPlanId(pendingLinkedPlan.id)
+    setModalOpen(true)
+    setPendingLinkedPlan(null)
+  }, [pendingLinkedPlan, setPendingLinkedPlan])
 
   const rawState = useLiveQuery<ScheduleQueryState>(async () => {
     try {
@@ -139,7 +150,14 @@ export function ScheduleView() {
   }
 
   async function toggleBlock(block: ScheduleBlock) {
-    await db.scheduleBlocks.update(block.id, { completed: !block.completed })
+    const nextCompleted = !block.completed
+    await db.scheduleBlocks.update(block.id, { completed: nextCompleted })
+    if (nextCompleted && block.linkedWatchLaterId) {
+      await db.watchLaterItems.update(block.linkedWatchLaterId, {
+        watched: true,
+        updatedAt: Date.now(),
+      })
+    }
   }
 
   async function confirmDelete(block: ScheduleBlock) {
@@ -339,6 +357,10 @@ export function ScheduleView() {
         <div className="rounded-[12px] border border-[#DADDD8] bg-[#FAFAFF] divide-y divide-[#DADDD8] surface-specular">
           {sortedBlocks.map((block) => {
             const isExpanded = expandedBlockId === block.id
+            const linkedPlan =
+              block.linkedPlanId && state.status === 'ready'
+                ? state.plans.find((p) => p.id === block.linkedPlanId)
+                : undefined
             return (
               <div
                 key={block.id}
@@ -372,7 +394,7 @@ export function ScheduleView() {
                       {block.completed && <CheckIcon size={12} />}
                     </button>
 
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 flex items-center gap-2">
                       <p
                         className={[
                           'text-sm font-medium truncate',
@@ -383,6 +405,16 @@ export function ScheduleView() {
                       >
                         {block.title}
                       </p>
+                      {linkedPlan && (
+                        <Badge tone="accent" className="shrink-0">
+                          Plan: {linkedPlan.title}
+                        </Badge>
+                      )}
+                      {block.linkedWatchLaterId && (
+                        <Badge tone="neutral" className="shrink-0">
+                          Watch Later
+                        </Badge>
+                      )}
                     </div>
                   </div>
 
@@ -455,7 +487,10 @@ export function ScheduleView() {
         open={modalOpen}
         onOpenChange={(next) => {
           setModalOpen(next)
-          if (!next) setEditingBlock(null)
+          if (!next) {
+            setEditingBlock(null)
+            setPrefillPlanId(undefined)
+          }
         }}
         title={editingBlock ? 'Edit Schedule Block' : 'Add Schedule Block'}
         description={
@@ -466,12 +501,15 @@ export function ScheduleView() {
       >
         {modalOpen && (
           <ScheduleBlockForm
-            key={editingBlock?.id ?? 'new'}
+            key={editingBlock?.id ?? prefillPlanId ?? 'new'}
             initialBlock={editingBlock}
             defaultDate={selectedDate}
+            defaultLinkedPlanId={prefillPlanId}
+            plans={state.status === 'ready' ? state.plans : []}
             onClose={() => {
               setModalOpen(false)
               setEditingBlock(null)
+              setPrefillPlanId(undefined)
             }}
           />
         )}
@@ -502,10 +540,14 @@ export function ScheduleView() {
 function ScheduleBlockForm({
   initialBlock,
   defaultDate,
+  defaultLinkedPlanId,
+  plans,
   onClose,
 }: {
   initialBlock: ScheduleBlock | null
   defaultDate: string
+  defaultLinkedPlanId?: string
+  plans: CalendarPlan[]
   onClose: () => void
 }) {
   const [title, setTitle] = useState(initialBlock?.title ?? '')
@@ -517,6 +559,9 @@ function ScheduleBlockForm({
       : '',
   )
   const [notes, setNotes] = useState(initialBlock?.notes ?? '')
+  const [linkedPlanId, setLinkedPlanId] = useState(
+    initialBlock?.linkedPlanId ?? defaultLinkedPlanId ?? '',
+  )
   const [reminderOption, setReminderOption] = useState<string>(
     initialBlock?.reminderMinutesBefore != null
       ? String(initialBlock.reminderMinutesBefore)
@@ -538,6 +583,7 @@ function ScheduleBlockForm({
       startTime,
       durationMinutes: parsedDuration,
       notes: notes.trim() || undefined,
+      linkedPlanId: linkedPlanId || undefined,
     })
 
     if (!parsed.success) {
@@ -715,6 +761,30 @@ function ScheduleBlockForm({
           />
         </div>
       </div>
+
+      {(plans.length > 0 || linkedPlanId) && (
+        <div>
+          <label
+            htmlFor="sched-plan"
+            className="block text-xs font-medium text-[#575754] mb-1.5"
+          >
+            Link to Plan (optional)
+          </label>
+          <Select
+            id="sched-plan"
+            value={linkedPlanId}
+            onChange={setLinkedPlanId}
+            searchable={false}
+            options={[
+              { value: '', label: 'No linked plan' },
+              ...plans.map((p) => ({
+                value: p.id,
+                label: p.title,
+              })),
+            ]}
+          />
+        </div>
+      )}
 
       {error && (
         <p
