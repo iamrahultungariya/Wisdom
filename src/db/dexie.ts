@@ -26,6 +26,11 @@ export type SyncTableName =
   | 'youtube_scripts'
   | 'watch_later_playlists'
   | 'watch_later_items'
+  | 'vision_boards'
+  | 'vision_nodes'
+  | 'vision_edges'
+  | 'manifest_entries'
+  | 'affirmations'
 
 export interface DeletedRecord {
   /** Composite key `${table}:${id}` */

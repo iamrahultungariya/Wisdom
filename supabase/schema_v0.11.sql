@@ -170,3 +170,29 @@ create policy "Users manage own wisdom-media objects"
   to authenticated
   using (bucket_id = 'wisdom-media' and (storage.foldername(name))[1] = (select auth.uid())::text)
   with check (bucket_id = 'wisdom-media' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- ============================================================================
+-- 7. ENABLE SUPABASE REALTIME FOR VISION & MANIFEST TABLES
+-- ============================================================================
+do $$
+declare
+  tbl text;
+begin
+  foreach tbl in array array[
+    'vision_boards',
+    'vision_nodes',
+    'vision_edges',
+    'manifest_entries',
+    'affirmations'
+  ] loop
+    if not exists (
+      select 1
+      from pg_publication_tables
+      where pubname = 'supabase_realtime'
+        and schemaname = 'public'
+        and tablename = tbl
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', tbl);
+    end if;
+  end loop;
+end $$;

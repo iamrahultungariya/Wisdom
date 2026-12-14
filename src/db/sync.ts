@@ -6,11 +6,16 @@ import {
   registerBackgroundSync,
 } from '../lib/swAuthBridge'
 import type {
+  AffirmationItem,
   CalendarPlan,
+  ManifestEntry,
   MoneyTransaction,
   PostItem,
   ScheduleBlock,
   SocialAccount,
+  VisionBoard,
+  VisionEdge,
+  VisionNode,
   WatchLaterItem,
   WatchLaterPlaylist,
   YouTubeScript,
@@ -232,6 +237,94 @@ function mapRemoteYouTubeScript(r: Record<string, unknown>): YouTubeScript {
   }
 }
 
+function mapRemoteVisionBoard(r: Record<string, unknown>): VisionBoard {
+  const vp = (r.viewport as Record<string, unknown> | undefined) ?? {}
+  return {
+    id: String(r.id),
+    title: String(r.title),
+    category: String(r.category ?? 'Dream Life'),
+    coverColor: String(r.cover_color ?? '#EEF0F2'),
+    viewport: {
+      x: Number(vp.x ?? 80),
+      y: Number(vp.y ?? 60),
+      zoom: Number(vp.zoom ?? 1),
+    },
+    createdAt: Number(r.created_at),
+    updatedAt: Number(r.updated_at),
+  }
+}
+
+function mapRemoteVisionNode(r: Record<string, unknown>): VisionNode {
+  return {
+    id: String(r.id),
+    boardId: String(r.board_id),
+    type: r.type as VisionNode['type'],
+    x: Number(r.x ?? 0),
+    y: Number(r.y ?? 0),
+    width: Number(r.width ?? 220),
+    height: Number(r.height ?? 180),
+    zIndex: Number(r.z_index ?? 1),
+    locked: Boolean(r.locked),
+    frameId: r.frame_id ? String(r.frame_id) : undefined,
+    timelineStage: (r.timeline_stage as VisionNode['timelineStage']) ?? 'working_on',
+    achievedAt: r.achieved_at != null ? Number(r.achieved_at) : undefined,
+    linkedHabitIds: Array.isArray(r.linked_habit_ids)
+      ? r.linked_habit_ids.map(String)
+      : [],
+    data: (r.data as VisionNode['data']) ?? {},
+    archivedAt: r.archived_at != null ? Number(r.archived_at) : undefined,
+    createdAt: Number(r.created_at),
+    updatedAt: Number(r.updated_at),
+  }
+}
+
+function mapRemoteVisionEdge(r: Record<string, unknown>): VisionEdge {
+  return {
+    id: String(r.id),
+    boardId: String(r.board_id),
+    fromNodeId: String(r.from_node_id),
+    toNodeId: String(r.to_node_id),
+    label: r.label ? String(r.label) : undefined,
+    style: (r.style as VisionEdge['style']) ?? 'solid',
+    createdAt: Number(r.created_at),
+  }
+}
+
+function mapRemoteManifestEntry(r: Record<string, unknown>): ManifestEntry {
+  return {
+    id: String(r.id),
+    date: String(r.date),
+    mode: r.mode as ManifestEntry['mode'],
+    method: r.method as ManifestEntry['method'],
+    prompts: Array.isArray(r.prompts)
+      ? (r.prompts as ManifestEntry['prompts'])
+      : [],
+    body: String(r.body ?? ''),
+    wordCount: Number(r.word_count ?? 0),
+    linkedVisionNodeId: r.linked_vision_node_id
+      ? String(r.linked_vision_node_id)
+      : undefined,
+    unlockAt: r.unlock_at != null ? Number(r.unlock_at) : undefined,
+    isLockedLetter:
+      r.is_locked_letter != null ? Boolean(r.is_locked_letter) : undefined,
+    archivedAt: r.archived_at != null ? Number(r.archived_at) : undefined,
+    createdAt: Number(r.created_at),
+    updatedAt: Number(r.updated_at),
+  }
+}
+
+function mapRemoteAffirmation(r: Record<string, unknown>): AffirmationItem {
+  return {
+    id: String(r.id),
+    text: String(r.text),
+    category: String(r.category ?? 'Mindset'),
+    audioAssetId: r.audio_asset_id ? String(r.audio_asset_id) : undefined,
+    isFavorite: Boolean(r.is_favorite),
+    createdAt: Number(r.created_at),
+    updatedAt: Number(r.updated_at),
+  }
+}
+
 function schedulePushSync() {
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     void registerBackgroundSync()
@@ -261,7 +354,12 @@ export function attachDexieSyncHooks() {
       | typeof db.posts
       | typeof db.youtubeScripts
       | typeof db.watchLaterPlaylists
-      | typeof db.watchLaterItems,
+      | typeof db.watchLaterItems
+      | typeof db.visionBoards
+      | typeof db.visionNodes
+      | typeof db.visionEdges
+      | typeof db.manifestEntries
+      | typeof db.affirmations,
   ) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const dexieTable = table as any
@@ -303,6 +401,11 @@ export function attachDexieSyncHooks() {
   registerTableHooks('youtube_scripts', db.youtubeScripts)
   registerTableHooks('watch_later_playlists', db.watchLaterPlaylists)
   registerTableHooks('watch_later_items', db.watchLaterItems)
+  registerTableHooks('vision_boards', db.visionBoards)
+  registerTableHooks('vision_nodes', db.visionNodes)
+  registerTableHooks('vision_edges', db.visionEdges)
+  registerTableHooks('manifest_entries', db.manifestEntries)
+  registerTableHooks('affirmations', db.affirmations)
 }
 
 async function applyRealtimeChange(
@@ -343,6 +446,21 @@ async function applyRealtimeChange(
     } else if (tableName === 'watch_later_items') {
       if (isDeleted) await db.watchLaterItems.delete(id)
       else if (row) await db.watchLaterItems.put(mapRemoteWatchLaterItem(row))
+    } else if (tableName === 'vision_boards') {
+      if (isDeleted) await db.visionBoards.delete(id)
+      else if (row) await db.visionBoards.put(mapRemoteVisionBoard(row))
+    } else if (tableName === 'vision_nodes') {
+      if (isDeleted) await db.visionNodes.delete(id)
+      else if (row) await db.visionNodes.put(mapRemoteVisionNode(row))
+    } else if (tableName === 'vision_edges') {
+      if (isDeleted) await db.visionEdges.delete(id)
+      else if (row) await db.visionEdges.put(mapRemoteVisionEdge(row))
+    } else if (tableName === 'manifest_entries') {
+      if (isDeleted) await db.manifestEntries.delete(id)
+      else if (row) await db.manifestEntries.put(mapRemoteManifestEntry(row))
+    } else if (tableName === 'affirmations') {
+      if (isDeleted) await db.affirmations.delete(id)
+      else if (row) await db.affirmations.put(mapRemoteAffirmation(row))
     }
   } finally {
     isApplyingRemote = false
@@ -366,6 +484,11 @@ export function startRealtimeSync(userId: string) {
     'youtube_scripts',
     'watch_later_playlists',
     'watch_later_items',
+    'vision_boards',
+    'vision_nodes',
+    'vision_edges',
+    'manifest_entries',
+    'affirmations',
   ]
 
   let channel = supabase.channel(`wisdom-sync-${userId}`)
@@ -486,6 +609,11 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       youtubeLocal,
       watchLaterPlaylistsLocal,
       watchLaterItemsLocal,
+      visionBoardsLocal,
+      visionNodesLocal,
+      visionEdgesLocal,
+      manifestEntriesLocal,
+      affirmationsLocal,
       tombstones,
     ] = await Promise.all([
       db.transactions.toArray(),
@@ -496,6 +624,11 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       db.youtubeScripts.toArray(),
       db.watchLaterPlaylists.toArray(),
       db.watchLaterItems.toArray(),
+      db.visionBoards.toArray(),
+      db.visionNodes.toArray(),
+      db.visionEdges.toArray(),
+      db.manifestEntries.toArray(),
+      db.affirmations.toArray(),
       db.deletedRecords.toArray(),
     ])
 
@@ -531,6 +664,26 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       lastSyncedAt === 0
         ? watchLaterItemsLocal
         : watchLaterItemsLocal.filter((r) => r.updatedAt > lastSyncedAt)
+    const dirtyVisionBoards =
+      lastSyncedAt === 0
+        ? visionBoardsLocal
+        : visionBoardsLocal.filter((r) => r.updatedAt > lastSyncedAt)
+    const dirtyVisionNodes =
+      lastSyncedAt === 0
+        ? visionNodesLocal
+        : visionNodesLocal.filter((r) => r.updatedAt > lastSyncedAt)
+    const dirtyVisionEdges =
+      lastSyncedAt === 0
+        ? visionEdgesLocal
+        : visionEdgesLocal.filter((r) => r.createdAt > lastSyncedAt)
+    const dirtyManifestEntries =
+      lastSyncedAt === 0
+        ? manifestEntriesLocal
+        : manifestEntriesLocal.filter((r) => r.updatedAt > lastSyncedAt)
+    const dirtyAffirmations =
+      lastSyncedAt === 0
+        ? affirmationsLocal
+        : affirmationsLocal.filter((r) => r.updatedAt > lastSyncedAt)
 
     const upsertResults = await Promise.all([
       dirtyTx.length > 0
@@ -687,6 +840,98 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
             })),
           )
         : Promise.resolve({ error: null }),
+      dirtyVisionBoards.length > 0
+        ? supabase.from('vision_boards').upsert(
+            dirtyVisionBoards.map((item) => ({
+              id: item.id,
+              user_id: userId,
+              title: item.title,
+              category: item.category,
+              cover_color: item.coverColor,
+              viewport: item.viewport,
+              created_at: item.createdAt,
+              updated_at: item.updatedAt,
+              deleted_at: null,
+            })),
+          )
+        : Promise.resolve({ error: null }),
+      dirtyVisionNodes.length > 0
+        ? supabase.from('vision_nodes').upsert(
+            dirtyVisionNodes.map((item) => ({
+              id: item.id,
+              user_id: userId,
+              board_id: item.boardId,
+              type: item.type,
+              x: item.x,
+              y: item.y,
+              width: item.width,
+              height: item.height,
+              z_index: item.zIndex,
+              locked: item.locked,
+              frame_id: item.frameId ?? null,
+              timeline_stage: item.timelineStage,
+              achieved_at: item.achievedAt ?? null,
+              linked_habit_ids: item.linkedHabitIds,
+              data: item.data,
+              archived_at: item.archivedAt ?? null,
+              created_at: item.createdAt,
+              updated_at: item.updatedAt,
+              deleted_at: null,
+            })),
+          )
+        : Promise.resolve({ error: null }),
+      dirtyVisionEdges.length > 0
+        ? supabase.from('vision_edges').upsert(
+            dirtyVisionEdges.map((item) => ({
+              id: item.id,
+              user_id: userId,
+              board_id: item.boardId,
+              from_node_id: item.fromNodeId,
+              to_node_id: item.toNodeId,
+              label: item.label ?? null,
+              style: item.style,
+              created_at: item.createdAt,
+              updated_at: item.createdAt,
+              deleted_at: null,
+            })),
+          )
+        : Promise.resolve({ error: null }),
+      dirtyManifestEntries.length > 0
+        ? supabase.from('manifest_entries').upsert(
+            dirtyManifestEntries.map((item) => ({
+              id: item.id,
+              user_id: userId,
+              date: item.date,
+              mode: item.mode,
+              method: item.method,
+              prompts: item.prompts,
+              body: item.body,
+              word_count: item.wordCount,
+              linked_vision_node_id: item.linkedVisionNodeId ?? null,
+              unlock_at: item.unlockAt ?? null,
+              is_locked_letter: item.isLockedLetter ?? false,
+              archived_at: item.archivedAt ?? null,
+              created_at: item.createdAt,
+              updated_at: item.updatedAt,
+              deleted_at: null,
+            })),
+          )
+        : Promise.resolve({ error: null }),
+      dirtyAffirmations.length > 0
+        ? supabase.from('affirmations').upsert(
+            dirtyAffirmations.map((item) => ({
+              id: item.id,
+              user_id: userId,
+              text: item.text,
+              category: item.category,
+              audio_asset_id: item.audioAssetId ?? null,
+              is_favorite: item.isFavorite,
+              created_at: item.createdAt,
+              updated_at: item.updatedAt,
+              deleted_at: null,
+            })),
+          )
+        : Promise.resolve({ error: null }),
     ])
 
     const upsertErr = upsertResults.find((r) => r.error !== null)?.error
@@ -745,6 +990,11 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       youtubeRemote,
       watchLaterPlaylistsRemote,
       watchLaterItemsRemote,
+      visionBoardsRemote,
+      visionNodesRemote,
+      visionEdgesRemote,
+      manifestEntriesRemote,
+      affirmationsRemote,
     ] = await Promise.all([
       buildPullQuery('transactions'),
       buildPullQuery('schedule_blocks'),
@@ -754,6 +1004,11 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       buildPullQuery('youtube_scripts'),
       buildPullQuery('watch_later_playlists'),
       buildPullQuery('watch_later_items'),
+      buildPullQuery('vision_boards'),
+      buildPullQuery('vision_nodes'),
+      buildPullQuery('vision_edges'),
+      buildPullQuery('manifest_entries'),
+      buildPullQuery('affirmations'),
     ])
 
     const pullErr =
@@ -764,7 +1019,12 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       postsRemote.error ??
       youtubeRemote.error ??
       watchLaterPlaylistsRemote.error ??
-      watchLaterItemsRemote.error
+      watchLaterItemsRemote.error ??
+      visionBoardsRemote.error ??
+      visionNodesRemote.error ??
+      visionEdgesRemote.error ??
+      manifestEntriesRemote.error ??
+      affirmationsRemote.error
 
     if (pullErr) {
       const s: SyncStatus = { state: 'error', message: pullErr.message }
@@ -785,6 +1045,11 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
           db.youtubeScripts,
           db.watchLaterPlaylists,
           db.watchLaterItems,
+          db.visionBoards,
+          db.visionNodes,
+          db.visionEdges,
+          db.manifestEntries,
+          db.affirmations,
         ],
         async () => {
           const applyRows = async <T>(
@@ -831,6 +1096,31 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
             watchLaterItemsRemote.data,
             db.watchLaterItems,
             mapRemoteWatchLaterItem,
+          )
+          await applyRows(
+            visionBoardsRemote.data,
+            db.visionBoards,
+            mapRemoteVisionBoard,
+          )
+          await applyRows(
+            visionNodesRemote.data,
+            db.visionNodes,
+            mapRemoteVisionNode,
+          )
+          await applyRows(
+            visionEdgesRemote.data,
+            db.visionEdges,
+            mapRemoteVisionEdge,
+          )
+          await applyRows(
+            manifestEntriesRemote.data,
+            db.manifestEntries,
+            mapRemoteManifestEntry,
+          )
+          await applyRows(
+            affirmationsRemote.data,
+            db.affirmations,
+            mapRemoteAffirmation,
           )
         },
       )

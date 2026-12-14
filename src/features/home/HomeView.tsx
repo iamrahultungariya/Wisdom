@@ -395,11 +395,15 @@ export function HomeView({ user }: HomeViewProps) {
                 Library →
               </button>
             </div>
-            <p className="text-sm font-medium leading-relaxed text-[#1C1C1C]">
-              {spotlightAffirmation
-                ? `“${spotlightAffirmation.text}”`
-                : '“Small progress is still progress. Show up consistently today.”'}
-            </p>
+            {spotlightAffirmation ? (
+              <p className="text-sm font-medium leading-relaxed text-[#1C1C1C]">
+                “{spotlightAffirmation.text}”
+              </p>
+            ) : (
+              <p className="text-xs text-[#575754]">
+                No affirmations saved yet — add one in Manifest → Affirmations.
+              </p>
+            )}
           </section>
 
           {/* Quick Workspace Cards */}
