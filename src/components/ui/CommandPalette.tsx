@@ -6,12 +6,14 @@ import {
   BhaktiIcon,
   BookmarkIcon,
   CalendarIcon,
+  ManifestIcon,
   MoneyIcon,
   PlayIcon,
   PostsIcon,
   ScheduleIcon,
   SearchIcon,
   UserIcon,
+  VisionIcon,
   YouTubeIcon,
 } from '../icons/Icons'
 import { db } from '../../db/dexie'
@@ -40,6 +42,18 @@ const MODULE_COMMANDS: Array<{
   subtitle: string
   Icon: typeof ScheduleIcon
 }> = [
+  {
+    module: 'vision',
+    label: 'Vision Studio',
+    subtitle: 'Infinite vision canvas, timeline & achievements',
+    Icon: VisionIcon,
+  },
+  {
+    module: 'manifest',
+    label: 'Manifest',
+    subtitle: 'Daily manifestation journal, affirmations & letters',
+    Icon: ManifestIcon,
+  },
   {
     module: 'schedule',
     label: 'Schedule',

@@ -425,3 +425,21 @@ export function BhaktiIcon({ size = 16, ...props }: IconProps) {
     </svg>
   )
 }
+
+export function VisionIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <rect x="6.5" y="7.5" width="5" height="4.5" rx="1" />
+      <rect x="13.5" y="10.5" width="4" height="5" rx="1" />
+    </svg>
+  )
+}
+
+export function ManifestIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <path d="M12 3l2.2 5.2L19.5 10l-5.3 1.8L12 17l-2.2-5.2L4.5 10l5.3-1.8L12 3z" />
+    </svg>
+  )
+}

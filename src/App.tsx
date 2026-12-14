@@ -47,6 +47,16 @@ const YouTubeView = lazy(() =>
     default: m.YouTubeView,
   })),
 )
+const VisionView = lazy(() =>
+  import('./features/vision/VisionView').then((m) => ({
+    default: m.VisionView,
+  })),
+)
+const ManifestView = lazy(() =>
+  import('./features/manifest/ManifestView').then((m) => ({
+    default: m.ManifestView,
+  })),
+)
 
 function ViewFallback() {
   return (
@@ -90,6 +100,10 @@ const ActiveWorkspace = memo(function ActiveWorkspace({
   const activeModule = useAppStore((s) => s.activeModule)
 
   switch (activeModule) {
+    case 'vision':
+      return <VisionView />
+    case 'manifest':
+      return <ManifestView />
     case 'schedule':
       return <ScheduleView />
     case 'calendar':

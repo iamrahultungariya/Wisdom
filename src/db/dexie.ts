@@ -1,11 +1,17 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type {
+  AffirmationItem,
   BhaktiNotebook,
   CalendarPlan,
+  ManifestEntry,
+  MediaBlobRecord,
   MoneyTransaction,
   PostItem,
   ScheduleBlock,
   SocialAccount,
+  VisionBoard,
+  VisionEdge,
+  VisionNode,
   WatchLaterItem,
   WatchLaterPlaylist,
   YouTubeScript,
@@ -40,6 +46,12 @@ class WisdomDatabase extends Dexie {
   watchLaterItems!: EntityTable<WatchLaterItem, 'id'>
   bhaktiNotebooks!: EntityTable<BhaktiNotebook, 'notebookId'>
   deletedRecords!: EntityTable<DeletedRecord, 'key'>
+  mediaBlobs!: EntityTable<MediaBlobRecord, 'id'>
+  visionBoards!: EntityTable<VisionBoard, 'id'>
+  visionNodes!: EntityTable<VisionNode, 'id'>
+  visionEdges!: EntityTable<VisionEdge, 'id'>
+  manifestEntries!: EntityTable<ManifestEntry, 'id'>
+  affirmations!: EntityTable<AffirmationItem, 'id'>
 
   constructor() {
     super('wisdom_personal_os')
@@ -98,6 +110,30 @@ class WisdomDatabase extends Dexie {
         'id, platform, category, playlistId, watched, updatedAt, createdAt',
       bhaktiNotebooks: 'notebookId',
       deletedRecords: 'key, table, id, deletedAt',
+    })
+    this.version(6).stores({
+      transactions: 'id, date, type, account, category, createdAt, updatedAt',
+      scheduleBlocks:
+        'id, date, startTime, completed, linkedPlanId, linkedWatchLaterId, createdAt, updatedAt',
+      calendarPlans: 'id, date, kind, completed, createdAt, updatedAt',
+      socialAccounts: 'id, platform, username, fetchedAt, updatedAt, createdAt',
+      posts:
+        'id, status, platform, scheduledDate, socialAccountId, updatedAt, createdAt',
+      youtubeScripts:
+        'id, status, scheduledDate, socialAccountId, updatedAt, createdAt',
+      watchLaterPlaylists: 'id, category, name, updatedAt, createdAt',
+      watchLaterItems:
+        'id, platform, category, playlistId, watched, updatedAt, createdAt',
+      bhaktiNotebooks: 'notebookId',
+      deletedRecords: 'key, table, id, deletedAt',
+      mediaBlobs: 'id, mimeType, createdAt',
+      visionBoards: 'id, category, updatedAt, createdAt',
+      visionNodes:
+        'id, boardId, type, timelineStage, archivedAt, updatedAt, createdAt',
+      visionEdges: 'id, boardId, fromNodeId, toNodeId, createdAt',
+      manifestEntries:
+        'id, date, mode, method, unlockAt, archivedAt, updatedAt, createdAt',
+      affirmations: 'id, category, isFavorite, updatedAt, createdAt',
     })
   }
 }

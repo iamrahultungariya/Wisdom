@@ -12,6 +12,7 @@ import {
   BookmarkIcon,
   CalendarIcon,
   ChevronDownIcon,
+  ManifestIcon,
   MoneyIcon,
   MoonIcon,
   MoreHorizontalIcon,
@@ -21,6 +22,7 @@ import {
   SearchIcon,
   SunIcon,
   UserIcon,
+  VisionIcon,
   YouTubeIcon,
 } from '../icons/Icons'
 import { CommandPalette } from '../ui/CommandPalette'
@@ -37,6 +39,8 @@ const NAV_ITEMS: Array<{
   label: string
   Icon: typeof ScheduleIcon
 }> = [
+  { id: 'vision', label: 'Vision', Icon: VisionIcon },
+  { id: 'manifest', label: 'Manifest', Icon: ManifestIcon },
   { id: 'schedule', label: 'Schedule', Icon: ScheduleIcon },
   { id: 'calendar', label: 'Calendar', Icon: CalendarIcon },
   { id: 'posts', label: 'Posts', Icon: PostsIcon },
@@ -54,8 +58,8 @@ const MOBILE_PRIMARY_NAV: Array<{
   label: string
   Icon: typeof ScheduleIcon
 }> = [
-  { id: 'schedule', label: 'Schedule', Icon: ScheduleIcon },
-  { id: 'calendar', label: 'Calendar', Icon: CalendarIcon },
+  { id: 'vision', label: 'Vision', Icon: VisionIcon },
+  { id: 'manifest', label: 'Manifest', Icon: ManifestIcon },
   { id: 'money', label: 'Money', Icon: MoneyIcon },
 ]
 
@@ -64,6 +68,8 @@ const MOBILE_MORE_NAV: Array<{
   label: string
   Icon: typeof ScheduleIcon
 }> = [
+  { id: 'schedule', label: 'Schedule', Icon: ScheduleIcon },
+  { id: 'calendar', label: 'Calendar', Icon: CalendarIcon },
   { id: 'posts', label: 'Posts', Icon: PostsIcon },
   { id: 'youtube', label: 'YouTube', Icon: YouTubeIcon },
   { id: 'watch_later', label: 'Watch Later', Icon: BookmarkIcon },

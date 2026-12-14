@@ -1,4 +1,6 @@
 export type AppModule =
+  | 'vision'
+  | 'manifest'
   | 'schedule'
   | 'calendar'
   | 'posts'
@@ -192,4 +194,164 @@ export interface BhaktiNotebook {
   notebookId: string
   godName: string
   target: number
+}
+
+// ---------------------------------------------------------------------------
+// 01. Vision Studio — Personal Vision Canvas
+// ---------------------------------------------------------------------------
+
+export interface MediaBlobRecord {
+  id: string
+  mimeType: string
+  blob: Blob
+  sizeBytes: number
+  durationMs?: number
+  fileName: string
+  createdAt: number
+}
+
+export interface VisionViewport {
+  x: number
+  y: number
+  zoom: number
+}
+
+export interface VisionBoard {
+  id: string
+  title: string
+  category: string
+  coverColor: string
+  viewport: VisionViewport
+  createdAt: number
+  updatedAt: number
+}
+
+export type VisionNodeType =
+  | 'sticky'
+  | 'richtext'
+  | 'image'
+  | 'audio'
+  | 'voicenote'
+  | 'goal'
+  | 'frame'
+  | 'link'
+  | 'drawing'
+
+export type VisionTimelineStage =
+  | 'someday'
+  | 'this_year'
+  | 'next_90_days'
+  | 'working_on'
+  | 'achieved'
+
+export interface VisionGoalMilestone {
+  id: string
+  title: string
+  done: boolean
+}
+
+export interface VisionDrawingStroke {
+  points: Array<{ x: number; y: number }>
+  color: string
+  strokeWidth: number
+}
+
+export interface VisionNodeData {
+  title?: string
+  text?: string
+  color?: string
+  /** MediaBlobRecord id for image, audio, or voicenote */
+  assetId?: string
+  fileName?: string
+  durationMs?: number
+  /** Image crop normalized 0..1 */
+  crop?: { x: number; y: number; w: number; h: number }
+  /** Goal card fields */
+  targetDate?: string
+  milestones?: VisionGoalMilestone[]
+  progress?: number
+  /** Link card fields */
+  url?: string
+  description?: string
+  /** Drawing strokes */
+  strokes?: VisionDrawingStroke[]
+}
+
+export interface VisionNode {
+  id: string
+  boardId: string
+  type: VisionNodeType
+  x: number
+  y: number
+  width: number
+  height: number
+  zIndex: number
+  locked: boolean
+  frameId?: string
+  timelineStage: VisionTimelineStage
+  achievedAt?: number
+  linkedHabitIds: string[]
+  data: VisionNodeData
+  archivedAt?: number
+  createdAt: number
+  updatedAt: number
+}
+
+export interface VisionEdge {
+  id: string
+  boardId: string
+  fromNodeId: string
+  toNodeId: string
+  label?: string
+  style: 'solid' | 'dashed'
+  createdAt: number
+}
+
+// ---------------------------------------------------------------------------
+// 02. Manifest — Daily Manifestation Journal
+// ---------------------------------------------------------------------------
+
+export type ManifestMode = 'morning' | 'night' | 'free'
+
+export type ManifestMethod =
+  | 'scripting'
+  | 'gratitude'
+  | 'affirmations'
+  | 'future_self'
+  | 'intention'
+  | 'reflection'
+  | 'free_writing'
+
+export interface ManifestPromptAnswer {
+  id: string
+  question: string
+  answer: string
+}
+
+export interface ManifestEntry {
+  id: string
+  /** ISO date YYYY-MM-DD */
+  date: string
+  mode: ManifestMode
+  method: ManifestMethod
+  prompts: ManifestPromptAnswer[]
+  body: string
+  wordCount: number
+  linkedVisionNodeId?: string
+  /** Epoch ms when a Future Self Letter unlocks */
+  unlockAt?: number
+  isLockedLetter?: boolean
+  archivedAt?: number
+  createdAt: number
+  updatedAt: number
+}
+
+export interface AffirmationItem {
+  id: string
+  text: string
+  category: string
+  audioAssetId?: string
+  isFavorite: boolean
+  createdAt: number
+  updatedAt: number
 }
