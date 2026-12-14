@@ -24,6 +24,7 @@ import {
 } from '../../lib/pushNotifications'
 import { usePwaInstall } from '../../lib/pwaInstall'
 import { getSupabaseClient } from '../../lib/supabase'
+import { APP_VERSION } from '../../lib/version'
 import { useAppStore, type ThemeMode } from '../../store/useAppStore'
 
 interface ProfileViewProps {
@@ -68,14 +69,35 @@ export function ProfileView({
   }, [])
 
   const localCounts = useLiveQuery(async () => {
-    const [tx, schedule, plans, posts, accounts] = await Promise.all([
+    const [
+      visionBoards,
+      visionNodes,
+      manifestEntries,
+      affirmations,
+      tx,
+      schedule,
+      plans,
+      posts,
+    ] = await Promise.all([
+      db.visionBoards.count(),
+      db.visionNodes.filter((n) => !n.archivedAt).count(),
+      db.manifestEntries.filter((e) => !e.archivedAt).count(),
+      db.affirmations.count(),
       db.transactions.count(),
       db.scheduleBlocks.count(),
       db.calendarPlans.count(),
       db.posts.count(),
-      db.socialAccounts.count(),
     ])
-    return { tx, schedule, plans, posts, accounts }
+    return {
+      visionBoards,
+      visionNodes,
+      manifestEntries,
+      affirmations,
+      tx,
+      schedule,
+      plans,
+      posts,
+    }
   }, [])
 
   async function handleSaveName(e: FormEvent) {
@@ -154,18 +176,25 @@ export function ProfileView({
   const initials = displayLabel.slice(0, 2).toUpperCase()
 
   return (
-    <div className="space-y-6 max-w-2xl">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-[-0.03em] leading-[1.1] text-[#1C1C1C]">
-          Profile &amp; Sync
-        </h1>
-        <p className="mt-1.5 text-sm text-[#575754]">
-          Manage your account, cross-device sync, and local IndexedDB cache.
-        </p>
+    <div className="space-y-6 max-w-4xl mx-auto">
+      <div className="flex flex-wrap items-end justify-between gap-3 pb-4 border-b border-[#DADDD8]">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl font-semibold tracking-[-0.03em] leading-[1.1] text-[#1C1C1C]">
+              Profile &amp; Sync
+            </h1>
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#EEF0F2] text-[#1C1C1C] border border-[#DADDD8]">
+              Wisdom {APP_VERSION}
+            </span>
+          </div>
+          <p className="mt-1.5 text-sm text-[#575754]">
+            Manage your account, appearance, cross-device sync, and local IndexedDB workspace.
+          </p>
+        </div>
       </div>
 
       {/* Account Card */}
-      <section className="rounded-[12px] border border-[#DADDD8] bg-[#FAFAFF] p-5 sm:p-6 surface-specular space-y-5">
+      <section className="rounded-[14px] border border-[#DADDD8] bg-[#FAFAFF] p-5 sm:p-6 surface-specular space-y-5">
         {user ? (
           <>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -348,17 +377,20 @@ export function ProfileView({
         </div>
 
         {localCounts && (
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
             {[
+              { label: 'Vision Boards', count: localCounts.visionBoards },
+              { label: 'Vision Elements', count: localCounts.visionNodes },
+              { label: 'Manifest Entries', count: localCounts.manifestEntries },
+              { label: 'Affirmations', count: localCounts.affirmations },
               { label: 'Schedule', count: localCounts.schedule },
               { label: 'Plans', count: localCounts.plans },
               { label: 'Posts', count: localCounts.posts },
-              { label: 'Creators', count: localCounts.accounts },
               { label: 'Ledger', count: localCounts.tx },
             ].map((item) => (
               <div
                 key={item.label}
-                className="rounded-[8px] border border-[#DADDD8] bg-[#EEF0F2] px-3 py-2"
+                className="rounded-[9px] border border-[#DADDD8] bg-[#EEF0F2]/80 px-3 py-2.5"
               >
                 <p className="text-[11px] text-[#575754]">{item.label}</p>
                 <p className="text-base font-semibold text-[#1C1C1C] tabular-nums mt-0.5">

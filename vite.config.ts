@@ -5,7 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
   define: {
-    __APP_VERSION__: JSON.stringify('v0.8.1'),
+    __APP_VERSION__: JSON.stringify('v0.9.0'),
   },
   plugins: [
     react(),
@@ -20,7 +20,7 @@ export default defineConfig({
         name: 'Wisdom — Personal OS',
         short_name: 'Wisdom',
         description:
-          'Offline-first personal OS for schedule, calendar, money, social posts, and Watch Later.',
+          'Offline-first Personal Growth OS for Vision Studio, Manifest, schedule, calendar, money, and Watch Later.',
         theme_color: '#1C1C1C',
         background_color: '#FAFAFF',
         display: 'standalone',
