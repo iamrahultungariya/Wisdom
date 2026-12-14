@@ -39,7 +39,7 @@ function getTodayIsoDate(): string {
 export const useAppStore = create<AppUIState>()(
   persist(
     (set) => ({
-      activeModule: 'money',
+      activeModule: 'home',
       selectedDate: getTodayIsoDate(),
       accountFilter: 'all',
       pendingWatchLaterPlayId: null,

@@ -47,6 +47,11 @@ const YouTubeView = lazy(() =>
     default: m.YouTubeView,
   })),
 )
+const HomeView = lazy(() =>
+  import('./features/home/HomeView').then((m) => ({
+    default: m.HomeView,
+  })),
+)
 const VisionView = lazy(() =>
   import('./features/vision/VisionView').then((m) => ({
     default: m.VisionView,
@@ -100,6 +105,8 @@ const ActiveWorkspace = memo(function ActiveWorkspace({
   const activeModule = useAppStore((s) => s.activeModule)
 
   switch (activeModule) {
+    case 'home':
+      return <HomeView user={user} />
     case 'vision':
       return <VisionView />
     case 'manifest':

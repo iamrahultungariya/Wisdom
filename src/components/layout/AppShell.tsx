@@ -12,6 +12,7 @@ import {
   BookmarkIcon,
   CalendarIcon,
   ChevronDownIcon,
+  HomeIcon,
   ManifestIcon,
   MoneyIcon,
   MoonIcon,
@@ -39,6 +40,7 @@ const NAV_ITEMS: Array<{
   label: string
   Icon: typeof ScheduleIcon
 }> = [
+  { id: 'home', label: 'Home', Icon: HomeIcon },
   { id: 'vision', label: 'Vision', Icon: VisionIcon },
   { id: 'manifest', label: 'Manifest', Icon: ManifestIcon },
   { id: 'schedule', label: 'Schedule', Icon: ScheduleIcon },
@@ -58,9 +60,9 @@ const MOBILE_PRIMARY_NAV: Array<{
   label: string
   Icon: typeof ScheduleIcon
 }> = [
+  { id: 'home', label: 'Home', Icon: HomeIcon },
   { id: 'vision', label: 'Vision', Icon: VisionIcon },
   { id: 'manifest', label: 'Manifest', Icon: ManifestIcon },
-  { id: 'money', label: 'Money', Icon: MoneyIcon },
 ]
 
 const MOBILE_MORE_NAV: Array<{
@@ -70,6 +72,7 @@ const MOBILE_MORE_NAV: Array<{
 }> = [
   { id: 'schedule', label: 'Schedule', Icon: ScheduleIcon },
   { id: 'calendar', label: 'Calendar', Icon: CalendarIcon },
+  { id: 'money', label: 'Money', Icon: MoneyIcon },
   { id: 'posts', label: 'Posts', Icon: PostsIcon },
   { id: 'youtube', label: 'YouTube', Icon: YouTubeIcon },
   { id: 'watch_later', label: 'Watch Later', Icon: BookmarkIcon },
@@ -344,7 +347,7 @@ export function AppShell({
           <div className="flex items-center gap-4 sm:gap-6 min-w-0">
             <button
               type="button"
-              onClick={() => setActiveModule('money')}
+              onClick={() => setActiveModule('home')}
               className="flex items-center gap-2 shrink-0 cursor-pointer"
             >
               <span className="h-2 w-2 rounded-full bg-[#1C1C1C]" />

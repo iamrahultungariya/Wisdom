@@ -6,6 +6,7 @@ import {
   BhaktiIcon,
   BookmarkIcon,
   CalendarIcon,
+  HomeIcon,
   ManifestIcon,
   MoneyIcon,
   PlayIcon,
@@ -42,6 +43,12 @@ const MODULE_COMMANDS: Array<{
   subtitle: string
   Icon: typeof ScheduleIcon
 }> = [
+  {
+    module: 'home',
+    label: 'Home',
+    subtitle: 'Today dashboard, vision spotlight & daily ritual',
+    Icon: HomeIcon,
+  },
   {
     module: 'vision',
     label: 'Vision Studio',

@@ -1,4 +1,5 @@
 export type AppModule =
+  | 'home'
   | 'vision'
   | 'manifest'
   | 'schedule'
