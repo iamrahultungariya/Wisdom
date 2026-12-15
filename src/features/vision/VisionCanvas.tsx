@@ -386,7 +386,11 @@ export function VisionCanvas({
               refY="3"
               orient="auto"
             >
-              <path d="M0,0 L0,6 L6,3 z" fill="#575754" />
+              <path
+                d="M0,0 L0,6 L6,3 z"
+                fill="currentColor"
+                className="text-[#575754]"
+              />
             </marker>
           </defs>
           {edges.map((edge) => {
@@ -417,12 +421,12 @@ export function VisionCanvas({
                 <path
                   d={d}
                   fill="none"
-                  stroke="#575754"
+                  stroke="currentColor"
                   strokeOpacity={0.65}
                   strokeWidth={1.75}
                   strokeDasharray={edge.style === 'dashed' ? '6 4' : undefined}
                   markerEnd="url(#vision-arrow)"
-                  className="transition-colors group-hover/edge:stroke-[#BE123C]"
+                  className="text-[#575754] transition-colors group-hover/edge:text-[#BE123C]"
                 />
               </g>
             )
@@ -435,10 +439,11 @@ export function VisionCanvas({
                 .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x} ${p.y}`)
                 .join(' ')}
               fill="none"
-              stroke="#1C1C1C"
+              stroke="currentColor"
               strokeWidth={2.5}
               strokeLinecap="round"
               strokeLinejoin="round"
+              className="text-[#1C1C1C]"
             />
           )}
 

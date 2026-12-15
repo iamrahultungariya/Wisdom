@@ -390,7 +390,7 @@ export function ProfileView({
             ].map((item) => (
               <div
                 key={item.label}
-                className="rounded-[9px] border border-[#DADDD8] bg-[#EEF0F2]/80 px-3 py-2.5"
+                className="rounded-[9px] border border-[#DADDD8] bg-[#EEF0F2] dark:bg-[#1E1E24] px-3 py-2.5"
               >
                 <p className="text-[11px] text-[#575754]">{item.label}</p>
                 <p className="text-base font-semibold text-[#1C1C1C] tabular-nums mt-0.5">

@@ -5,6 +5,8 @@ import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import {
   CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   CloseIcon,
   EditIcon,
   HabitsIcon,
@@ -12,6 +14,7 @@ import {
   ScheduleIcon,
   TrashIcon,
 } from '../../components/icons/Icons'
+import { ConfirmDeleteDialog } from '../../components/ui/ConfirmDeleteDialog'
 import { db } from '../../db/dexie'
 import { habitSchema } from '../../lib/schemas'
 import { useAppStore } from '../../store/useAppStore'
@@ -39,37 +42,89 @@ const TIME_BUCKETS: Array<{
   { id: 'anytime', label: 'Anytime', defaultTime: '11:00' },
 ]
 
+function StarterIcon({ id }: { id: string }) {
+  if (id === 'workout') {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" />
+      </svg>
+    )
+  }
+  if (id === 'reading') {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H10a2 2 0 0 1 2 2v14.5a1.5 1.5 0 0 0-1.5-1.5H4.5A2.5 2.5 0 0 0 2 20.5v-15Z" />
+        <path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H14a2 2 0 0 0-2 2v14.5a1.5 1.5 0 0 1 1.5-1.5h6a2.5 2.5 0 0 1 2.5 2.5v-15Z" />
+      </svg>
+    )
+  }
+  if (id === 'focus') {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="8" />
+        <circle cx="12" cy="12" r="3" />
+        <path d="M12 2v2M12 20v2M2 12h2M20 12h2" />
+      </svg>
+    )
+  }
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 3a6 6 0 0 0-6 6c0 4 6 11 6 11s6-7 6-11a6 6 0 0 0-6-6Z" />
+      <circle cx="12" cy="9" r="2" />
+    </svg>
+  )
+}
+
 const STARTER_HABITS: Array<{
+  iconId: 'workout' | 'reading' | 'focus' | 'mindfulness'
   title: string
   fullTarget: string
   liteTarget: string
   timeOfDay: HabitTimeOfDay
 }> = [
   {
+    iconId: 'workout',
     title: 'Workout',
     fullTarget: '30 min workout',
     liteTarget: '5 min stretch',
     timeOfDay: 'morning',
   },
   {
+    iconId: 'reading',
     title: 'Reading',
     fullTarget: '20 pages',
     liteTarget: '2 pages',
     timeOfDay: 'evening',
   },
   {
+    iconId: 'focus',
     title: 'Deep Focus',
     fullTarget: '60 min no-phone work',
     liteTarget: '15 min sprint',
     timeOfDay: 'afternoon',
   },
   {
+    iconId: 'mindfulness',
     title: 'Mindfulness',
     fullTarget: '15 min meditation',
     liteTarget: '2 min breathing',
     timeOfDay: 'anytime',
   },
 ]
+
+const SCHEDULE_DURATIONS = [10, 15, 30, 45, 60]
+
+function formatHabitDateLabel(dateIso: string, todayIso: string): string {
+  if (dateIso === todayIso) return 'Today'
+  const todayDate = parseISO(todayIso)
+  if (dateIso === format(subDays(todayDate, 1), 'yyyy-MM-dd')) {
+    return 'Yesterday'
+  }
+  if (dateIso === format(addDays(todayDate, 1), 'yyyy-MM-dd')) {
+    return 'Tomorrow'
+  }
+  return format(parseISO(dateIso), 'dd-MMM-yyyy')
+}
 
 function buildLast7Days(anchorIso: string): string[] {
   const anchor = parseISO(anchorIso)
@@ -83,9 +138,21 @@ function buildLast7Days(anchorIso: string): string[] {
 export function HabitsView() {
   const setActiveModule = useAppStore((s) => s.setActiveModule)
   const [todayIso] = useState(() => format(new Date(), 'yyyy-MM-dd'))
+  const tomorrowIso = useMemo(
+    () => format(addDays(parseISO(todayIso), 1), 'yyyy-MM-dd'),
+    [todayIso],
+  )
   const [selectedDate, setSelectedDate] = useState(todayIso)
+  const selectedDateLabel = useMemo(
+    () => formatHabitDateLabel(selectedDate, todayIso),
+    [selectedDate, todayIso],
+  )
   const [modalOpen, setModalOpen] = useState(false)
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null)
+  const [habitToDelete, setHabitToDelete] = useState<Habit | null>(null)
+  const [scheduleHabit, setScheduleHabit] = useState<Habit | null>(null)
+  const [scheduleStartTime, setScheduleStartTime] = useState('07:30')
+  const [scheduleDuration, setScheduleDuration] = useState(30)
 
   const [title, setTitle] = useState('')
   const [fullTarget, setFullTarget] = useState('')
@@ -287,29 +354,42 @@ export function HabitsView() {
     })
   }
 
-  const handleBlockInSchedule = async (habit: Habit) => {
+  const openScheduleModal = (habit: Habit) => {
     const bucket = TIME_BUCKETS.find((b) => b.id === habit.timeOfDay)
-    const startTime = bucket?.defaultTime ?? '11:00'
+    setScheduleHabit(habit)
+    setScheduleStartTime(bucket?.defaultTime ?? '11:00')
+    setScheduleDuration(30)
+  }
+
+  const handleConfirmScheduleBlock = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!scheduleHabit) return
+    const safeDuration = Math.max(5, Math.min(480, Number(scheduleDuration) || 30))
     const now = Date.now()
 
     await db.scheduleBlocks.put({
       id: crypto.randomUUID(),
-      title: `${habit.title} (${habit.fullTarget})`,
+      title: `${scheduleHabit.title} (${scheduleHabit.fullTarget})`,
       date: selectedDate,
-      startTime,
-      durationMinutes: 30,
+      startTime: scheduleStartTime,
+      durationMinutes: safeDuration,
       completed: false,
-      notes: `Lite fallback: ${habit.liteTarget}`,
+      notes: `Lite fallback: ${scheduleHabit.liteTarget}`,
       createdAt: now,
       updatedAt: now,
     })
 
-    toast.success(`Blocked "${habit.title}" at ${startTime}`, {
-      action: {
-        label: 'Open Schedule',
-        onClick: () => setActiveModule('schedule'),
+    const bookedHabitTitle = scheduleHabit.title
+    setScheduleHabit(null)
+    toast.success(
+      `Blocked "${bookedHabitTitle}" at ${scheduleStartTime} (${safeDuration}m)`,
+      {
+        action: {
+          label: 'Open Schedule',
+          onClick: () => setActiveModule('schedule'),
+        },
       },
-    })
+    )
   }
 
   return (
@@ -331,28 +411,31 @@ export function HabitsView() {
               onClick={() =>
                 setSelectedDate(format(subDays(parseISO(selectedDate), 1), 'yyyy-MM-dd'))
               }
-              className="rounded-md px-2 py-1 text-[#575754] hover:bg-[#FAFAFF] hover:text-[#1C1C1C]"
+              className="inline-flex items-center justify-center rounded-md px-2 py-1 text-[#575754] hover:bg-[#FAFAFF] hover:text-[#1C1C1C]"
               aria-label="Previous day"
+              title="Previous day"
             >
-              Prev
+              <ChevronLeftIcon size={14} />
             </button>
             <button
               type="button"
               onClick={() => setSelectedDate(todayIso)}
-              className="rounded-md px-2.5 py-1 font-medium text-[#1C1C1C] hover:bg-[#FAFAFF]"
+              className="min-w-[84px] rounded-md px-2.5 py-1 text-center font-medium text-[#1C1C1C] hover:bg-[#FAFAFF]"
+              title="Jump to Today"
             >
-              {selectedDate === todayIso ? 'Today' : selectedDate}
+              {selectedDateLabel}
             </button>
             <button
               type="button"
               onClick={() =>
                 setSelectedDate(format(addDays(parseISO(selectedDate), 1), 'yyyy-MM-dd'))
               }
-              disabled={selectedDate >= todayIso}
-              className="rounded-md px-2 py-1 text-[#575754] hover:bg-[#FAFAFF] hover:text-[#1C1C1C] disabled:opacity-40"
+              disabled={selectedDate >= tomorrowIso}
+              className="inline-flex items-center justify-center rounded-md px-2 py-1 text-[#575754] hover:bg-[#FAFAFF] hover:text-[#1C1C1C] disabled:opacity-40"
               aria-label="Next day"
+              title="Next day"
             >
-              Next
+              <ChevronRightIcon size={14} />
             </button>
           </div>
 
@@ -371,7 +454,7 @@ export function HabitsView() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="surface-specular rounded-xl border border-[#DADDD8] bg-[#EEF0F2] p-3.5">
           <div className="text-[11px] font-medium uppercase tracking-wider text-[#575754]">
-            Done ({selectedDate === todayIso ? 'Today' : selectedDate})
+            Done ({selectedDateLabel})
           </div>
           <div className="mt-1 text-xl font-semibold text-[#1C1C1C]">
             {summary.doneToday}
@@ -450,9 +533,14 @@ export function HabitsView() {
                 key={s.title}
                 type="button"
                 onClick={() => void handleAddStarter(s)}
-                className="rounded-lg border border-[#DADDD8] bg-[#FAFAFF] px-3 py-1.5 text-xs font-medium text-[#1C1C1C] hover:bg-[#ECEBE4]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#DADDD8] bg-[#FAFAFF] px-3 py-1.5 text-xs font-medium text-[#1C1C1C] transition hover:bg-[#ECEBE4]"
               >
-                + {s.title} ({s.fullTarget} / {s.liteTarget})
+                <span className="text-[#575754]">
+                  <StarterIcon id={s.iconId} />
+                </span>
+                <span>
+                  {s.title} ({s.fullTarget} / {s.liteTarget})
+                </span>
               </button>
             ))}
           </div>
@@ -522,8 +610,8 @@ export function HabitsView() {
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
-                              onClick={() => void handleBlockInSchedule(habit)}
-                              title="Block in Today's Schedule"
+                              onClick={() => openScheduleModal(habit)}
+                              title="Block in Schedule"
                               className="rounded-md border border-[#DADDD8] bg-[#FAFAFF] p-1.5 text-[#575754] hover:text-[#1C1C1C]"
                             >
                               <ScheduleIcon size={13} />
@@ -538,7 +626,7 @@ export function HabitsView() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => void handleDeleteHabit(habit)}
+                              onClick={() => setHabitToDelete(habit)}
                               title="Delete habit"
                               className="rounded-md border border-[#DADDD8] bg-[#FAFAFF] p-1.5 text-[#575754] hover:text-[#BE123C]"
                             >
@@ -747,6 +835,126 @@ export function HabitsView() {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
+
+      {/* Block in Schedule Slot Modal */}
+      <Dialog.Root
+        open={Boolean(scheduleHabit)}
+        onOpenChange={(open) => {
+          if (!open) setScheduleHabit(null)
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[1px]" />
+          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[#DADDD8] bg-[#FAFAFF] p-5 shadow-xl">
+            <div className="flex items-center justify-between">
+              <Dialog.Title className="text-base font-semibold text-[#1C1C1C]">
+                Block in Schedule
+              </Dialog.Title>
+              <Dialog.Close asChild>
+                <button
+                  type="button"
+                  className="rounded-lg p-1 text-[#575754] hover:bg-[#EEF0F2] hover:text-[#1C1C1C]"
+                  aria-label="Close"
+                >
+                  <CloseIcon size={16} />
+                </button>
+              </Dialog.Close>
+            </div>
+
+            {scheduleHabit && (
+              <form
+                onSubmit={(e) => void handleConfirmScheduleBlock(e)}
+                className="mt-4 space-y-3.5"
+              >
+                <div className="rounded-lg border border-[#DADDD8] bg-[#EEF0F2] px-3 py-2 text-xs">
+                  <div className="font-semibold text-[#1C1C1C]">
+                    {scheduleHabit.title}
+                  </div>
+                  <div className="text-[#575754]">
+                    {selectedDateLabel} · {scheduleHabit.fullTarget}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#1C1C1C]">
+                    Start Time
+                  </label>
+                  <input
+                    type="time"
+                    value={scheduleStartTime}
+                    onChange={(e) => setScheduleStartTime(e.target.value)}
+                    required
+                    className="mt-1 w-full rounded-lg border border-[#DADDD8] bg-[#EEF0F2] px-3 py-2 text-sm text-[#1C1C1C] focus:border-[#1C1C1C] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#1C1C1C]">
+                    Duration (minutes)
+                  </label>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {SCHEDULE_DURATIONS.map((mins) => (
+                      <button
+                        key={mins}
+                        type="button"
+                        onClick={() => setScheduleDuration(mins)}
+                        className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${
+                          scheduleDuration === mins
+                            ? 'border-[#1C1C1C] bg-[#1C1C1C] text-[#FAFAFF]'
+                            : 'border-[#DADDD8] bg-[#EEF0F2] text-[#575754] hover:text-[#1C1C1C]'
+                        }`}
+                      >
+                        {mins}m
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="number"
+                    min={5}
+                    max={480}
+                    step={5}
+                    value={scheduleDuration}
+                    onChange={(e) => setScheduleDuration(Number(e.target.value))}
+                    className="mt-2 w-full rounded-lg border border-[#DADDD8] bg-[#EEF0F2] px-3 py-2 text-sm text-[#1C1C1C] focus:border-[#1C1C1C] focus:outline-none"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <Dialog.Close asChild>
+                    <button
+                      type="button"
+                      className="rounded-lg border border-[#DADDD8] bg-[#EEF0F2] px-3.5 py-2 text-xs font-medium text-[#1C1C1C]"
+                    >
+                      Cancel
+                    </button>
+                  </Dialog.Close>
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-[#1C1C1C] px-4 py-2 text-xs font-medium text-[#FAFAFF] hover:opacity-90"
+                  >
+                    Add to Schedule
+                  </button>
+                </div>
+              </form>
+            )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      <ConfirmDeleteDialog
+        open={Boolean(habitToDelete)}
+        onOpenChange={(open) => {
+          if (!open) setHabitToDelete(null)
+        }}
+        title="Delete Habit"
+        itemLabel={habitToDelete?.title ?? ''}
+        description="This removes the habit and all its logged check-ins from your local database and synced devices."
+        onConfirm={async () => {
+          if (habitToDelete) {
+            await handleDeleteHabit(habitToDelete)
+          }
+        }}
+      />
     </div>
   )
 }

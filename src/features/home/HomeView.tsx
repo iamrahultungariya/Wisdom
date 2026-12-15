@@ -245,21 +245,27 @@ export function HomeView({ user }: HomeViewProps) {
       {/* Quote + Hinglish Meaning Card */}
       <section className="surface-specular relative overflow-hidden rounded-2xl border border-[#DADDD8] bg-[#ECEBE4] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {QUOTE_CATEGORIES.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => handleSelectCategory(cat.id)}
-                className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                  quoteCategory === cat.id
-                    ? 'border-[#1C1C1C] bg-[#1C1C1C] text-[#FAFAFF]'
-                    : 'border-[#DADDD8] bg-[#FAFAFF] text-[#575754] hover:text-[#1C1C1C]'
-                }`}
-              >
-                {cat.label}
-              </button>
-            ))}
+          <div className="flex items-center gap-2">
+            <label
+              htmlFor="quote-category-select"
+              className="text-[11px] font-semibold uppercase tracking-wider text-[#575754]"
+            >
+              Quote Topic
+            </label>
+            <select
+              id="quote-category-select"
+              value={quoteCategory}
+              onChange={(e) =>
+                handleSelectCategory(e.target.value as 'all' | QuoteCategory)
+              }
+              className="rounded-lg border border-[#DADDD8] bg-[#FAFAFF] px-3 py-1.5 text-xs font-medium text-[#1C1C1C] transition focus:border-[#1C1C1C] focus:outline-none"
+            >
+              {QUOTE_CATEGORIES.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.label}
+                </option>
+              ))}
+            </select>
           </div>
 
           <button

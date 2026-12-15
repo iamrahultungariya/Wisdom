@@ -10,6 +10,7 @@ create table if not exists public.money_categories (
   primary key (user_id, id)
 );
 
+alter table public.money_categories add column if not exists deleted_at bigint;
 alter table public.money_categories enable row level security;
 
 drop policy if exists "Users can manage own money_categories" on public.money_categories;
@@ -35,6 +36,9 @@ create table if not exists public.habits (
   primary key (user_id, id)
 );
 
+alter table public.habits add column if not exists time_of_day text not null default 'anytime';
+alter table public.habits add column if not exists archived boolean not null default false;
+alter table public.habits add column if not exists deleted_at bigint;
 alter table public.habits enable row level security;
 
 drop policy if exists "Users can manage own habits" on public.habits;
@@ -59,6 +63,8 @@ create table if not exists public.habit_logs (
   primary key (user_id, id)
 );
 
+alter table public.habit_logs add column if not exists skip_reason text;
+alter table public.habit_logs add column if not exists deleted_at bigint;
 alter table public.habit_logs enable row level security;
 
 drop policy if exists "Users can manage own habit_logs" on public.habit_logs;
@@ -71,6 +77,25 @@ create policy "Users can manage own habit_logs"
 create index if not exists idx_habit_logs_user_updated on public.habit_logs (user_id, updated_at);
 create index if not exists idx_habit_logs_user_date on public.habit_logs (user_id, date);
 
-alter publication supabase_realtime add table public.money_categories;
-alter publication supabase_realtime add table public.habits;
-alter publication supabase_realtime add table public.habit_logs;
+do $$
+begin
+  alter publication supabase_realtime add table public.money_categories;
+exception
+  when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter publication supabase_realtime add table public.habits;
+exception
+  when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter publication supabase_realtime add table public.habit_logs;
+exception
+  when duplicate_object then null;
+end $$;
+
+notify pgrst, 'reload schema';

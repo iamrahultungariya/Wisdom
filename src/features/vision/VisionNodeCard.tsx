@@ -149,9 +149,22 @@ export function VisionNodeCard({
     onUpdateData(node.id, { milestones: nextMilestones, progress })
   }
 
+  const stickyColorClass =
+    node.type === 'sticky'
+      ? stickyPalette.id === 'sage'
+        ? 'bg-[#E4F0E6] border-[#C9DFCD] text-[#1C1C1C] dark:bg-[#1C2A21] dark:border-[#2D4636]'
+        : stickyPalette.id === 'sky'
+          ? 'bg-[#E4EEF7] border-[#C7DAEC] text-[#1C1C1C] dark:bg-[#1C2633] dark:border-[#2C3D52]'
+          : stickyPalette.id === 'blush'
+            ? 'bg-[#F6E5E8] border-[#E4C9CE] text-[#1C1C1C] dark:bg-[#2D1F24] dark:border-[#4A3139]'
+            : stickyPalette.id === 'lavender'
+              ? 'bg-[#ECE7F6] border-[#D5CBEB] text-[#1C1C1C] dark:bg-[#252031] dark:border-[#3C3352]'
+              : 'bg-[#F7F3D7] border-[#E5DEC0] text-[#1C1C1C] dark:bg-[#2A261B] dark:border-[#443E2B]'
+      : ''
+
   const baseSurfaceClass =
     node.type === 'sticky'
-      ? 'shadow-[0_4px_16px_rgba(28,28,28,0.06)]'
+      ? `shadow-[0_4px_16px_rgba(28,28,28,0.06)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.35)] ${stickyColorClass}`
       : isFrame
         ? 'bg-[#EEF0F2]/30 backdrop-blur-[2px] border-dashed border-[#DADDD8] rounded-[16px]'
         : isDrawing
@@ -177,19 +190,12 @@ export function VisionNodeCard({
         width: node.width,
         height: node.height,
         zIndex: isFrame ? 0 : selected ? node.zIndex + 50 : node.zIndex,
-        ...(node.type === 'sticky'
-          ? {
-              backgroundColor: stickyPalette.bg,
-              color: stickyPalette.text,
-              borderColor: stickyPalette.border,
-            }
-          : {}),
       }}
       className={[
         'absolute top-0 left-0 rounded-[12px] border transition-shadow duration-100 flex flex-col group',
         baseSurfaceClass,
         selected
-          ? 'ring-2 ring-[#1C1C1C] ring-offset-2 ring-offset-[#FAFAFF]'
+          ? 'ring-2 ring-[#1C1C1C] ring-offset-2 ring-offset-[#FAFAFF] dark:ring-offset-[#111113]'
           : '',
         isConnectingSource ? 'ring-2 ring-[#1D4ED8]' : '',
         node.locked ? 'cursor-default' : 'cursor-grab active:cursor-grabbing',
@@ -198,6 +204,8 @@ export function VisionNodeCard({
       {/* Floating action bar with invisible pb-3 hover bridge so cursor never loses hover */}
       <div
         data-no-drag="true"
+        onPointerDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
         className={[
           'absolute -top-12 left-0 pb-3 z-30 transition-opacity duration-150',
           selected
@@ -279,9 +287,12 @@ export function VisionNodeCard({
           {node.type !== 'frame' && node.type !== 'drawing' && (
             <button
               type="button"
-              onClick={() => onAchieveNode(node)}
+              onClick={(e) => {
+                e.stopPropagation()
+                onAchieveNode(node)
+              }}
               title="Move to My Achievements"
-              className="px-2.5 h-7 text-[11px] font-medium rounded-[6px] bg-[#E4F0E6] hover:bg-[#D5E9D9] text-[#15803D] cursor-pointer transition-colors"
+              className="px-2.5 h-7 text-[11px] font-medium rounded-[6px] bg-[#E4F0E6] hover:bg-[#D5E9D9] dark:bg-[#15803D]/20 dark:hover:bg-[#15803D]/30 text-[#15803D] cursor-pointer transition-colors"
             >
               Achieve
             </button>
@@ -289,9 +300,12 @@ export function VisionNodeCard({
 
           <button
             type="button"
-            onClick={() => onDeleteNode(node)}
+            onClick={(e) => {
+              e.stopPropagation()
+              onDeleteNode(node)
+            }}
             title="Remove element"
-            className="px-2.5 h-7 text-[11px] font-medium rounded-[6px] bg-[#F6E5E8] hover:bg-[#EED5DA] text-[#BE123C] cursor-pointer transition-colors"
+            className="px-2.5 h-7 text-[11px] font-medium rounded-[6px] bg-[#F6E5E8] hover:bg-[#EED5DA] dark:bg-[#BE123C]/20 dark:hover:bg-[#BE123C]/30 text-[#BE123C] cursor-pointer transition-colors"
           >
             Delete
           </button>
@@ -301,7 +315,7 @@ export function VisionNodeCard({
       {/* Node Body */}
       {node.type === 'sticky' && (
         <div className="flex flex-col h-full p-3.5 gap-2">
-          <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#1C1C1C]/10">
+          <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#DADDD8]">
             <input
               data-no-drag="true"
               type="text"
@@ -310,16 +324,16 @@ export function VisionNodeCard({
               onChange={(e) => onUpdateData(node.id, { title: e.target.value })}
               className="flex-1 min-w-0 bg-transparent text-[13px] font-semibold tracking-[-0.01em] text-[#1C1C1C] placeholder:text-[#575754]/60 outline-none"
             />
-            <span className="h-2 w-2 rounded-full bg-[#1C1C1C]/25 shrink-0" />
+            <span className="h-2 w-2 rounded-full bg-[#575754]/40 shrink-0" />
           </div>
           <textarea
             data-no-drag="true"
             value={node.data.text ?? ''}
             placeholder="Write an affirmation, dream, or reminder..."
             onChange={(e) => onUpdateData(node.id, { text: e.target.value })}
-            className="flex-1 w-full resize-none bg-transparent text-xs leading-[1.6] text-[#1C1C1C]/90 placeholder:text-[#575754]/60 outline-none"
+            className="flex-1 w-full resize-none bg-transparent text-xs leading-[1.6] text-[#1C1C1C] placeholder:text-[#575754]/60 outline-none"
           />
-          <div className="flex items-center justify-between pt-1 text-[10px] font-medium text-[#1C1C1C]/55">
+          <div className="flex items-center justify-between pt-1 text-[10px] font-medium text-[#575754]">
             <span>{stageLabel}</span>
             {node.locked && <span>Locked</span>}
           </div>
@@ -581,10 +595,15 @@ export function VisionNodeCard({
                 key={i}
                 d={d}
                 fill="none"
-                stroke={stroke.color || '#1C1C1C'}
+                stroke={
+                  !stroke.color || stroke.color === '#1C1C1C'
+                    ? 'currentColor'
+                    : stroke.color
+                }
                 strokeWidth={stroke.strokeWidth || 2.5}
                 strokeLinecap="round"
                 strokeLinejoin="round"
+                className="text-[#1C1C1C]"
               />
             )
           })}
@@ -598,7 +617,10 @@ export function VisionNodeCard({
           data-no-drag="true"
           aria-label="Resize element"
           onPointerDown={(e) => onPointerDownResize(e, node)}
-          className="absolute bottom-1.5 right-1.5 w-4 h-4 rounded-sm opacity-0 group-hover:opacity-100 cursor-nwse-resize flex items-end justify-end p-0.5 text-[#575754] transition-opacity"
+          className={[
+            'absolute bottom-1.5 right-1.5 w-4 h-4 rounded-sm cursor-nwse-resize flex items-end justify-end p-0.5 text-[#575754] transition-opacity',
+            selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
+          ].join(' ')}
         >
           <span className="w-2.5 h-2.5 border-r-2 border-b-2 border-[#575754]" />
         </button>

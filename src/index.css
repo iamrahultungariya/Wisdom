@@ -52,6 +52,13 @@
     font-feature-settings: "zero" 0;
   }
 
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
   .tabular-nums {
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum" 1, "zero" 0;
@@ -93,6 +100,8 @@
 :root.dark .bg-\[\#EEF0F2\]\/50 { background-color: color-mix(in srgb, var(--color-surface) 50%, transparent); }
 :root.dark .bg-\[\#EEF0F2\]\/60 { background-color: color-mix(in srgb, var(--color-surface) 60%, transparent); }
 :root.dark .bg-\[\#EEF0F2\]\/70 { background-color: color-mix(in srgb, var(--color-surface) 70%, transparent); }
+:root.dark .bg-\[\#EEF0F2\]\/80 { background-color: color-mix(in srgb, var(--color-surface) 80%, transparent); }
+:root.dark .bg-\[\#EEF0F2\]\/90 { background-color: color-mix(in srgb, var(--color-surface) 90%, transparent); }
 :root.dark .bg-\[\#ECEBE4\] { background-color: var(--color-elevated); }
 :root.dark .bg-\[\#ECEBE4\]\/60 { background-color: color-mix(in srgb, var(--color-elevated) 60%, transparent); }
 :root.dark .bg-\[\#ECEBE4\]\/85 { background-color: color-mix(in srgb, var(--color-elevated) 85%, transparent); }

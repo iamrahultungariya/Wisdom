@@ -30,7 +30,7 @@ export const WISDOM_QUOTES: WisdomQuote[] = [
     text: 'You have power over your mind — not outside events. Realize this, and you will find strength.',
     author: 'Marcus Aurelius',
     hinglishMeaning:
-      'Bahar kya ho raha hai yeh tumhare control mein nahi hai, par apni soch aur reaction tumhare haath mein hai. Jis din yeh samajh aa gaya, andar se strong feel karoge.',
+      'Bahar ki situations aapke control mein nahi hain, par apni soch aur reaction aapke haath mein hai. Yeh clarity aate hi andar se real strength milti hai.',
   },
   {
     id: 'q-2',
@@ -38,7 +38,7 @@ export const WISDOM_QUOTES: WisdomQuote[] = [
     text: 'We suffer more often in imagination than in reality.',
     author: 'Seneca',
     hinglishMeaning:
-      'Asal zindagi mein utni problem nahi hoti jitna hum overthinking karke apne dimaag mein dard bana lete hain.',
+      'Reality mein utni problems nahi hoti jitni hum overthinking aur worst-case scenarios sochkar apne mind mein create kar lete hain.',
   },
   {
     id: 'q-3',
@@ -46,7 +46,7 @@ export const WISDOM_QUOTES: WisdomQuote[] = [
     text: 'It is not what happens to you, but how you react to it that matters.',
     author: 'Epictetus',
     hinglishMeaning:
-      'Zindagi mein kya situation aati hai usse zyada farak is baat se padta hai ki tum usko handle kaise karte ho.',
+      'Life mein kya hota hai usse zyada farak is baat se padta hai ki aap us situation ko kis maturity aur mindset ke saath handle karte ho.',
   },
   {
     id: 'q-4',
@@ -54,7 +54,7 @@ export const WISDOM_QUOTES: WisdomQuote[] = [
     text: 'He who has a why to live can bear almost any how.',
     author: 'Friedrich Nietzsche',
     hinglishMeaning:
-      'Agar tumhe apni zindagi ka clear purpose pata hai, toh kitni bhi mushkil raaste mein aaye, tum usse paar kar loge.',
+      'Agar aapka purpose ("why") clear hai, toh raaste mein kitne bhi tough challenges ("how") aayein, aap unhe handle kar lete ho.',
   },
   {
     id: 'q-5',
@@ -62,7 +62,7 @@ export const WISDOM_QUOTES: WisdomQuote[] = [
     text: 'Knowing yourself is the beginning of all wisdom.',
     author: 'Aristotle',
     hinglishMeaning:
-      'Duniya ko samajhne se pehle khud ko samajhna zaroori hai — apni strengths, weaknesses aur values ko pehchanna hi asli samajhdari ki shuruat hai.',
+      'Duniya ko judge karne se pehle apne strengths, triggers aur values ko samajhna — yahi real wisdom ki shuruat hai.',
   },
   {
     id: 'q-6',
@@ -70,7 +70,7 @@ export const WISDOM_QUOTES: WisdomQuote[] = [
     text: 'Between stimulus and response there is a space. In that space is our power to choose our response.',
     author: 'Viktor Frankl',
     hinglishMeaning:
-      'Kisi baat ke hone aur tumhare react karne ke beech ek chhota sa pause hota hai. Usi pause mein tumhari asli freedom hai — gussa karna hai ya shaanti se jawab dena hai.',
+      'Kisi baat ke hone aur aapke react karne ke beech ek chhota sa pause hota hai. Usi pause mein aapki power hai — impulsive react karna hai ya thoughtful respond.',
   },
   {
     id: 'q-7',
@@ -78,7 +78,7 @@ export const WISDOM_QUOTES: WisdomQuote[] = [
     text: 'Love is not about possession. Love is about appreciation.',
     author: 'Osho',
     hinglishMeaning:
-      'Saccha pyaar kisi ko control ya qaid karne ka naam nahi hai, balki woh jaise hain unhe waise hi dil se appreciate karne ka naam hai.',
+      'Real love kisi ko control ya own karne ka naam nahi hai; yeh samne wale ko bina badalne ki koshish kiye dil se appreciate karne ka naam hai.',
   },
   {
     id: 'q-8',
@@ -86,7 +86,7 @@ export const WISDOM_QUOTES: WisdomQuote[] = [
     text: 'Your task is not to seek for love, but merely to seek and find all the barriers within yourself that you have built against it.',
     author: 'Rumi',
     hinglishMeaning:
-      'Pyaar bahar dhoondhne ki cheez nahi hai; bas apne andar ke darr, ego aur deewarein hatani hain jo tumne pyaar ke aage khadi kar rakhi hain.',
+      'Pyaar bahar dhoondhne se zyada zaroori hai apne andar ke ego, fear aur past walls ko hatana jo aapko pyaar receive karne se rokte hain.',
   },
   {
     id: 'q-9',
@@ -94,7 +94,7 @@ export const WISDOM_QUOTES: WisdomQuote[] = [
     text: 'Love one another and you will be happy. It is as simple and as difficult as that.',
     author: 'Michael Leunig',
     hinglishMeaning:
-      'Ek dusre se sachcha pyaar aur care rakho, khushi apne aap milegi. Sunne mein simple lagta hai, par roz nibhana hi asli challenge hai.',
+      'Ek dusre ke liye genuine care aur warmth rakhna hi khushi ka sabse simple formula hai — bas ego side rakhkar roz nibhana hi asli test hai.',
   },
   {
     id: 'q-10',
@@ -102,7 +102,7 @@ export const WISDOM_QUOTES: WisdomQuote[] = [
     text: 'To love oneself is the beginning of a lifelong romance.',
     author: 'Oscar Wilde',
     hinglishMeaning:
-      'Khud ki izzat aur khud se pyaar karna seekho — kyunki poori zindagi sabse lamba saath tumhara khud ke saath hi rehne wala hai.',
+      'Apni self-respect aur self-worth ko value karna seekho, kyunki poori life sabse lamba relationship aapka khud ke saath hi rehne wala hai.',
   },
   {
     id: 'q-11',
@@ -110,7 +110,7 @@ export const WISDOM_QUOTES: WisdomQuote[] = [
     text: 'Love does not consist in gazing at each other, but in looking outward together in the same direction.',
     author: 'Antoine de Saint-Exupéry',
     hinglishMeaning:
-      'Pyaar ka matlab sirf ek dusre ko dekhte rehna nahi hai, balki saath milkar ek hi goal aur future ki taraf kadam badhana hai.',
+      'Strong love ka matlab sirf ek dusre mein khoye rehna nahi, balki ek shared vision aur common life goals ki taraf saath aage badhna hai.',
   },
   {
     id: 'q-12',
@@ -118,7 +118,7 @@ export const WISDOM_QUOTES: WisdomQuote[] = [
     text: 'The most precious gift we can offer others is our presence. When mindfulness embraces those we love, they will bloom like flowers.',
     author: 'Thich Nhat Hanh',
     hinglishMeaning:
-      'Kisi ko dene ke liye sabse bada gift mehenga tohfa nahi, balki tumhara poora dhyaan aur waqt hai. Bina phone aur distraction ke saath baithna rishton ko zinda rakhta hai.',
+      'Kisi ko dene ke liye sabse valuable gift mehengi cheezein nahi, balki aapka undivided attention hai. Bina distractions ke present rehna har rishte ko strong banata hai.',
   },
   {
     id: 'q-13',
@@ -126,7 +126,7 @@ export const WISDOM_QUOTES: WisdomQuote[] = [
     text: 'Most people do not listen with the intent to understand; they listen with the intent to reply.',
     author: 'Stephen R. Covey',
     hinglishMeaning:
-      'Zyadatar log samne wale ki baat samajhne ke liye nahi, bas apna jawab dene ki baari ka intezaar karne ke liye sunte hain. Asli connection sunne se banta hai.',
+      'Zyadatar log samne wale ko samajhne ke liye nahi, bas apna point rakhne ki baari ka wait karne ke liye sunte hain. Deep connection tabhi banta hai jab aap sach mein sunte ho.',
   },
   {
     id: 'q-14',
@@ -134,7 +134,7 @@ export const WISDOM_QUOTES: WisdomQuote[] = [
     text: 'In relationships, small things done consistently matter far more than grand gestures done rarely.',
     author: 'Alain de Botton',
     hinglishMeaning:
-      'Rishton mein kabhi-kabhi bade surprises dene se zyada roz ke chhote-chhote care, respect aur pyaar bhare efforts mayne rakhte hain.',
+      'Kabhi-kabhi bade surprises dene se zyada matter karta hai ki aap roz ke chhote moments mein kitni consistency, respect aur care dikhate ho.',
   },
   {
     id: 'q-15',
@@ -142,7 +142,7 @@ export const WISDOM_QUOTES: WisdomQuote[] = [
     text: 'Let there be spaces in your togetherness, and let the winds of the heavens dance between you.',
     author: 'Khalil Gibran',
     hinglishMeaning:
-      'Saath rehne ka matlab ek dusre par chipak jaana nahi hai. Har rishte mein thoda personal space hona zaroori hai taaki dono khulkar saans le sakein aur grow karein.',
+      'Healthy relationship mein closeness ke saath personal space bhi zaroori hota hai, taaki dono individuals freely grow kar sakein.',
   },
   {
     id: 'q-16',
@@ -150,7 +150,7 @@ export const WISDOM_QUOTES: WisdomQuote[] = [
     text: 'Speak when you are angry and you will make the best speech you will ever regret.',
     author: 'Ambrose Bierce',
     hinglishMeaning:
-      'Gusse mein boli gayi baatein sabse tez lagti hain aur baad mein sabse zyada pachtawa deti hain. Gusse ke waqt chup rehna rishte bacha leta hai.',
+      'Gusse mein boli gayi baatein teer ki tarah lagti hain aur baad mein sabse zyada regret deti hain. Heat of the moment mein pause lena rishte bacha leta hai.',
   },
   {
     id: 'q-17',
@@ -158,7 +158,7 @@ export const WISDOM_QUOTES: WisdomQuote[] = [
     text: 'We are what we repeatedly do. Excellence, then, is not an act, but a habit.',
     author: 'Will Durant (on Aristotle)',
     hinglishMeaning:
-      'Ek din ki mehnat se kuch nahi badalta; tum roz jo chhote kaam baar-baar karte ho wahi tumhari pehchaan aur success banate hain.',
+      'Ek din ki motivation se bada change nahi aata; jo habits aap roz repeat karte ho, wahi eventually aapki identity aur results define karti hain.',
   },
   {
     id: 'q-18',
@@ -166,7 +166,7 @@ export const WISDOM_QUOTES: WisdomQuote[] = [
     text: 'Do not dwell in the past, do not dream of the future, concentrate the mind on the present moment.',
     author: 'Gautama Buddha',
     hinglishMeaning:
-      'Beete hue kal ke pachtawe aur aane wale kal ki chinta mein aaj mat kharab karo. Jo abhi tumhare saamne hai, uspar poora focus rakho.',
+      'Past ke regrets aur future ki anxiety mein aaj ka din waste mat karo. Apni poori energy abhi ke present moment aur action par lagao.',
   },
   {
     id: 'q-19',
@@ -174,7 +174,7 @@ export const WISDOM_QUOTES: WisdomQuote[] = [
     text: 'Arise, awake, and stop not until the goal is reached.',
     author: 'Swami Vivekananda',
     hinglishMeaning:
-      'Utho, jaago aur jab tak apna target achieve na kar lo tab tak mat ruko. Aalas aur doubt ko chhodkar aage badho.',
+      'Comfort zone aur self-doubt se bahar niklo, focused raho, aur jab tak apna goal achieve na ho tab tak consistency mat todo.',
   },
   {
     id: 'q-20',
@@ -182,7 +182,7 @@ export const WISDOM_QUOTES: WisdomQuote[] = [
     text: 'Nature does not hurry, yet everything is accomplished.',
     author: 'Lao Tzu',
     hinglishMeaning:
-      'Kudrat kabhi jaldbaazi nahi karti, phir bhi har kaam apne sahi waqt par poora ho jaata hai. Patience ke saath consistent raho.',
+      'Nature kabhi rush nahi karti, phir bhi har cheez apne sahi time par complete hoti hai. Process par trust rakho aur steady pace se kaam karo.',
   },
   {
     id: 'q-21',
@@ -190,7 +190,7 @@ export const WISDOM_QUOTES: WisdomQuote[] = [
     text: 'Dheere dheere re mana, dheere sab kuch hoye; maali seenche sau ghada, ritu aaye phal hoye.',
     author: 'Sant Kabir',
     hinglishMeaning:
-      'Ae mann, sabar rakh — har cheez apne waqt par hoti hai. Maali chahe roz sau ghade paani daal de, phal toh sirf apna mausam aane par hi lagta hai.',
+      'Har effort ka result turant nahi milta — maali roz paani deta hai, par phal apne season par hi aata hai. Patience aur daily effort dono zaroori hain.',
   },
   {
     id: 'q-22',
@@ -198,6 +198,6 @@ export const WISDOM_QUOTES: WisdomQuote[] = [
     text: 'The happiness of your life depends upon the quality of your thoughts.',
     author: 'Marcus Aurelius',
     hinglishMeaning:
-      'Tumhari zindagi kitni sukoon bhari hogi, yeh is baat par depend karta hai ki tum din bhar apne dimaag mein kaisi soch rakhte ho.',
+      'Aapki life ki peace aur quality directly is baat par depend karti hai ki aap roz apne mind ko kis tarah ki thoughts se feed karte ho.',
   },
 ]

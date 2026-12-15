@@ -28,11 +28,51 @@ export const TIMELINE_STAGES: Array<{
 ]
 
 export const STICKY_COLORS = [
-  { id: 'cream', bg: '#F7F3D7', text: '#1C1C1C', border: '#E5DEC0' },
-  { id: 'sage', bg: '#E4F0E6', text: '#1C1C1C', border: '#C9DFCD' },
-  { id: 'sky', bg: '#E4EEF7', text: '#1C1C1C', border: '#C7DAEC' },
-  { id: 'blush', bg: '#F6E5E8', text: '#1C1C1C', border: '#E4C9CE' },
-  { id: 'lavender', bg: '#ECE7F6', text: '#1C1C1C', border: '#D5CBEB' },
+  {
+    id: 'cream',
+    bg: '#F7F3D7',
+    text: '#1C1C1C',
+    border: '#E5DEC0',
+    darkBg: '#2A261B',
+    darkText: '#F4F4F6',
+    darkBorder: '#443E2B',
+  },
+  {
+    id: 'sage',
+    bg: '#E4F0E6',
+    text: '#1C1C1C',
+    border: '#C9DFCD',
+    darkBg: '#1C2A21',
+    darkText: '#F4F4F6',
+    darkBorder: '#2D4636',
+  },
+  {
+    id: 'sky',
+    bg: '#E4EEF7',
+    text: '#1C1C1C',
+    border: '#C7DAEC',
+    darkBg: '#1C2633',
+    darkText: '#F4F4F6',
+    darkBorder: '#2C3D52',
+  },
+  {
+    id: 'blush',
+    bg: '#F6E5E8',
+    text: '#1C1C1C',
+    border: '#E4C9CE',
+    darkBg: '#2D1F24',
+    darkText: '#F4F4F6',
+    darkBorder: '#4A3139',
+  },
+  {
+    id: 'lavender',
+    bg: '#ECE7F6',
+    text: '#1C1C1C',
+    border: '#D5CBEB',
+    darkBg: '#252031',
+    darkText: '#F4F4F6',
+    darkBorder: '#3C3352',
+  },
 ] as const
 
 export function getDefaultDimensions(type: VisionNodeType): {
