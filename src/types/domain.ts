@@ -198,6 +198,22 @@ export interface BhaktiNotebook {
   target: number
 }
 
+export interface MediaBlobRecord {
+  id: string
+  mimeType: string
+  blob: Blob
+  sizeBytes: number
+  durationMs?: number
+  fileName: string
+  createdAt: number
+}
+
+export interface VisionViewport {
+  x: number
+  y: number
+  zoom: number
+}
+
 export interface VisionBoard {
   id: string
   title: string
@@ -216,7 +232,6 @@ export interface MoneyCategoryRecord {
   updatedAt: number
 }
 
-<<<<<<< HEAD
 export type VisionNodeType =
   | 'sticky'
   | 'richtext'
@@ -303,7 +318,6 @@ export interface Habit {
   updatedAt: number
 }
 
-<<<<<<< HEAD
 export interface VisionEdge {
   id: string
   boardId: string
