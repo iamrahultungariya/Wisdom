@@ -436,6 +436,14 @@ export function VisionIcon({ size = 18, ...props }: IconProps) {
   )
 }
 
+export function HabitsIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <path d="M12 3c2.5 3.5 5 5.6 5 9a5 5 0 1 1-10 0c0-2 1-4 2.5-5.8.2 1.8 1.2 2.8 2.5 3.3-.4-2.2 0-4.3 0-6.5Z" />
+    </svg>
+  )
+}
+
 export function ManifestIcon({ size = 18, ...props }: IconProps) {
   return (
     <svg {...createIconProps(size, props)}>

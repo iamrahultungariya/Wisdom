@@ -8,7 +8,10 @@ import {
 import type {
   AffirmationItem,
   CalendarPlan,
+  Habit,
+  HabitLog,
   ManifestEntry,
+  MoneyCategoryRecord,
   MoneyTransaction,
   PostItem,
   ScheduleBlock,
@@ -84,6 +87,41 @@ function mapRemoteTransaction(r: Record<string, unknown>): MoneyTransaction {
     category: String(r.category),
     date: String(r.date),
     linkedPlanId: r.linked_plan_id ? String(r.linked_plan_id) : undefined,
+    createdAt: Number(r.created_at),
+    updatedAt: r.updated_at ? Number(r.updated_at) : Number(r.created_at),
+  }
+}
+
+function mapRemoteMoneyCategory(r: Record<string, unknown>): MoneyCategoryRecord {
+  return {
+    id: String(r.id),
+    name: String(r.name),
+    icon: String(r.icon),
+    createdAt: Number(r.created_at),
+    updatedAt: r.updated_at ? Number(r.updated_at) : Number(r.created_at),
+  }
+}
+
+function mapRemoteHabit(r: Record<string, unknown>): Habit {
+  return {
+    id: String(r.id),
+    title: String(r.title),
+    fullTarget: String(r.full_target),
+    liteTarget: String(r.lite_target),
+    timeOfDay: (r.time_of_day as Habit['timeOfDay']) ?? 'anytime',
+    archived: Boolean(r.archived),
+    createdAt: Number(r.created_at),
+    updatedAt: r.updated_at ? Number(r.updated_at) : Number(r.created_at),
+  }
+}
+
+function mapRemoteHabitLog(r: Record<string, unknown>): HabitLog {
+  return {
+    id: String(r.id),
+    habitId: String(r.habit_id),
+    date: String(r.date),
+    level: r.level as HabitLog['level'],
+    skipReason: r.skip_reason ? String(r.skip_reason) : undefined,
     createdAt: Number(r.created_at),
     updatedAt: r.updated_at ? Number(r.updated_at) : Number(r.created_at),
   }
@@ -348,6 +386,9 @@ export function attachDexieSyncHooks() {
     tableName: SyncTableName,
     table:
       | typeof db.transactions
+      | typeof db.moneyCategories
+      | typeof db.habits
+      | typeof db.habitLogs
       | typeof db.scheduleBlocks
       | typeof db.calendarPlans
       | typeof db.socialAccounts
@@ -394,6 +435,9 @@ export function attachDexieSyncHooks() {
   }
 
   registerTableHooks('transactions', db.transactions)
+  registerTableHooks('money_categories', db.moneyCategories)
+  registerTableHooks('habits', db.habits)
+  registerTableHooks('habit_logs', db.habitLogs)
   registerTableHooks('schedule_blocks', db.scheduleBlocks)
   registerTableHooks('calendar_plans', db.calendarPlans)
   registerTableHooks('social_accounts', db.socialAccounts)
@@ -422,8 +466,69 @@ async function applyRealtimeChange(
     const isDeleted = eventType === 'DELETE' || Boolean(row?.deleted_at)
 
     if (tableName === 'transactions') {
-      if (isDeleted) await db.transactions.delete(id)
-      else if (row) await db.transactions.put(mapRemoteTransaction(row))
+      if (isDeleted) {
+        const local = await db.transactions.get(id)
+        const remoteTs = Number(row?.deleted_at ?? row?.updated_at ?? 0)
+        if (
+          !local ||
+          remoteTs === 0 ||
+          remoteTs >= (local.updatedAt ?? local.createdAt)
+        ) {
+          await db.transactions.delete(id)
+        }
+      } else if (row) {
+        const mapped = mapRemoteTransaction(row)
+        const local = await db.transactions.get(id)
+        if (
+          !local ||
+          (mapped.updatedAt ?? mapped.createdAt) >=
+            (local.updatedAt ?? local.createdAt)
+        ) {
+          await db.transactions.put(mapped)
+        }
+      }
+    } else if (tableName === 'money_categories') {
+      if (isDeleted) {
+        const local = await db.moneyCategories.get(id)
+        const remoteTs = Number(row?.deleted_at ?? row?.updated_at ?? 0)
+        if (!local || remoteTs === 0 || remoteTs >= local.updatedAt) {
+          await db.moneyCategories.delete(id)
+        }
+      } else if (row) {
+        const mapped = mapRemoteMoneyCategory(row)
+        const local = await db.moneyCategories.get(id)
+        if (!local || mapped.updatedAt >= local.updatedAt) {
+          await db.moneyCategories.put(mapped)
+        }
+      }
+    } else if (tableName === 'habits') {
+      if (isDeleted) {
+        const local = await db.habits.get(id)
+        const remoteTs = Number(row?.deleted_at ?? row?.updated_at ?? 0)
+        if (!local || remoteTs === 0 || remoteTs >= local.updatedAt) {
+          await db.habits.delete(id)
+        }
+      } else if (row) {
+        const mapped = mapRemoteHabit(row)
+        const local = await db.habits.get(id)
+        if (!local || mapped.updatedAt >= local.updatedAt) {
+          await db.habits.put(mapped)
+        }
+      }
+    } else if (tableName === 'habit_logs') {
+      if (isDeleted) {
+        const local = await db.habitLogs.get(id)
+        const remoteTs = Number(row?.deleted_at ?? row?.updated_at ?? 0)
+        if (!local || remoteTs === 0 || remoteTs >= local.updatedAt) {
+          await db.habitLogs.delete(id)
+        }
+      } else if (row) {
+        const mapped = mapRemoteHabitLog(row)
+        const local = await db.habitLogs.get(id)
+        if (!local || mapped.updatedAt >= local.updatedAt) {
+          await db.habitLogs.put(mapped)
+        }
+      }
     } else if (tableName === 'schedule_blocks') {
       if (isDeleted) await db.scheduleBlocks.delete(id)
       else if (row) await db.scheduleBlocks.put(mapRemoteSchedule(row))
@@ -477,6 +582,9 @@ export function startRealtimeSync(userId: string) {
 
   const tables: SyncTableName[] = [
     'transactions',
+    'money_categories',
+    'habits',
+    'habit_logs',
     'schedule_blocks',
     'calendar_plans',
     'social_accounts',
@@ -567,6 +675,9 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
           'rw',
           [
             db.transactions,
+            db.moneyCategories,
+            db.habits,
+            db.habitLogs,
             db.scheduleBlocks,
             db.calendarPlans,
             db.socialAccounts,
@@ -578,6 +689,9 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
           ],
           async () => {
             await db.transactions.clear()
+            await db.moneyCategories.clear()
+            await db.habits.clear()
+            await db.habitLogs.clear()
             await db.scheduleBlocks.clear()
             await db.calendarPlans.clear()
             await db.socialAccounts.clear()
@@ -602,6 +716,9 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
 
     const [
       txLocal,
+      moneyCategoriesLocal,
+      habitsLocal,
+      habitLogsLocal,
       scheduleLocal,
       plansLocal,
       socialLocal,
@@ -617,6 +734,9 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       tombstones,
     ] = await Promise.all([
       db.transactions.toArray(),
+      db.moneyCategories.toArray(),
+      db.habits.toArray(),
+      db.habitLogs.toArray(),
       db.scheduleBlocks.toArray(),
       db.calendarPlans.toArray(),
       db.socialAccounts.toArray(),
@@ -636,6 +756,18 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       lastSyncedAt === 0
         ? txLocal
         : txLocal.filter((r) => (r.updatedAt ?? r.createdAt) > lastSyncedAt)
+    const dirtyMoneyCategories =
+      lastSyncedAt === 0
+        ? moneyCategoriesLocal
+        : moneyCategoriesLocal.filter((r) => r.updatedAt > lastSyncedAt)
+    const dirtyHabits =
+      lastSyncedAt === 0
+        ? habitsLocal
+        : habitsLocal.filter((r) => r.updatedAt > lastSyncedAt)
+    const dirtyHabitLogs =
+      lastSyncedAt === 0
+        ? habitLogsLocal
+        : habitLogsLocal.filter((r) => r.updatedAt > lastSyncedAt)
     const dirtySchedule =
       lastSyncedAt === 0
         ? scheduleLocal
@@ -700,6 +832,50 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
               linked_plan_id: item.linkedPlanId ?? null,
               created_at: item.createdAt,
               updated_at: item.updatedAt ?? item.createdAt,
+              deleted_at: null,
+            })),
+          )
+        : Promise.resolve({ error: null }),
+      dirtyMoneyCategories.length > 0
+        ? supabase.from('money_categories').upsert(
+            dirtyMoneyCategories.map((item) => ({
+              id: item.id,
+              user_id: userId,
+              name: item.name,
+              icon: item.icon,
+              created_at: item.createdAt,
+              updated_at: item.updatedAt,
+              deleted_at: null,
+            })),
+          )
+        : Promise.resolve({ error: null }),
+      dirtyHabits.length > 0
+        ? supabase.from('habits').upsert(
+            dirtyHabits.map((item) => ({
+              id: item.id,
+              user_id: userId,
+              title: item.title,
+              full_target: item.fullTarget,
+              lite_target: item.liteTarget,
+              time_of_day: item.timeOfDay,
+              archived: Boolean(item.archived),
+              created_at: item.createdAt,
+              updated_at: item.updatedAt,
+              deleted_at: null,
+            })),
+          )
+        : Promise.resolve({ error: null }),
+      dirtyHabitLogs.length > 0
+        ? supabase.from('habit_logs').upsert(
+            dirtyHabitLogs.map((item) => ({
+              id: item.id,
+              user_id: userId,
+              habit_id: item.habitId,
+              date: item.date,
+              level: item.level,
+              skip_reason: item.skipReason ?? null,
+              created_at: item.createdAt,
+              updated_at: item.updatedAt,
               deleted_at: null,
             })),
           )
@@ -983,6 +1159,9 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
 
     const [
       txRemote,
+      moneyCategoriesRemote,
+      habitsRemote,
+      habitLogsRemote,
       scheduleRemote,
       plansRemote,
       socialRemote,
@@ -997,6 +1176,9 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       affirmationsRemote,
     ] = await Promise.all([
       buildPullQuery('transactions'),
+      buildPullQuery('money_categories'),
+      buildPullQuery('habits'),
+      buildPullQuery('habit_logs'),
       buildPullQuery('schedule_blocks'),
       buildPullQuery('calendar_plans'),
       buildPullQuery('social_accounts'),
@@ -1013,6 +1195,9 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
 
     const pullErr =
       txRemote.error ??
+      moneyCategoriesRemote.error ??
+      habitsRemote.error ??
+      habitLogsRemote.error ??
       scheduleRemote.error ??
       plansRemote.error ??
       socialRemote.error ??
@@ -1038,6 +1223,9 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
         'rw',
         [
           db.transactions,
+          db.moneyCategories,
+          db.habits,
+          db.habitLogs,
           db.scheduleBlocks,
           db.calendarPlans,
           db.socialAccounts,
@@ -1052,24 +1240,57 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
           db.affirmations,
         ],
         async () => {
-          const applyRows = async <T>(
+          const applyRows = async <
+            T extends { id: string; createdAt?: number; updatedAt?: number },
+          >(
             rows: Record<string, unknown>[] | null,
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             table: any,
             mapper: (r: Record<string, unknown>) => T,
           ) => {
             if (!rows || rows.length === 0) return
+            const ids = rows.map((r) => String(r.id))
+            const existingRows = (await table.bulkGet(ids)) as Array<
+              T | undefined
+            >
+            const existingMap = new Map<string, T>()
+            for (const ex of existingRows) {
+              if (ex) existingMap.set(ex.id, ex)
+            }
+
             const toPut: T[] = []
             const toDelete: string[] = []
             for (const r of rows) {
-              if (r.deleted_at) toDelete.push(String(r.id))
-              else toPut.push(mapper(r))
+              const id = String(r.id)
+              const local = existingMap.get(id)
+              const localTs = local
+                ? (local.updatedAt ?? local.createdAt ?? 0)
+                : 0
+              if (r.deleted_at) {
+                const remoteDelTs = Number(r.deleted_at ?? r.updated_at ?? 0)
+                if (!local || remoteDelTs === 0 || remoteDelTs >= localTs) {
+                  toDelete.push(id)
+                }
+              } else {
+                const mapped = mapper(r)
+                const remoteTs = mapped.updatedAt ?? mapped.createdAt ?? 0
+                if (!local || remoteTs >= localTs) {
+                  toPut.push(mapped)
+                }
+              }
             }
             if (toPut.length > 0) await table.bulkPut(toPut)
             if (toDelete.length > 0) await table.bulkDelete(toDelete)
           }
 
           await applyRows(txRemote.data, db.transactions, mapRemoteTransaction)
+          await applyRows(
+            moneyCategoriesRemote.data,
+            db.moneyCategories,
+            mapRemoteMoneyCategory,
+          )
+          await applyRows(habitsRemote.data, db.habits, mapRemoteHabit)
+          await applyRows(habitLogsRemote.data, db.habitLogs, mapRemoteHabitLog)
           await applyRows(
             scheduleRemote.data,
             db.scheduleBlocks,

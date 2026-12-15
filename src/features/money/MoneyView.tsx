@@ -5,12 +5,14 @@ import { toast } from 'sonner'
 import {
   ArrowDownLeftIcon,
   ArrowUpRightIcon,
+  CalendarIcon,
   CheckIcon,
   ChevronDownIcon,
   CloseIcon,
   EditIcon,
   IpoIcon,
   PlusIcon,
+  RefreshIcon,
   TrashIcon,
 } from '../../components/icons/Icons'
 import { Badge } from '../../components/ui/Badge'
@@ -21,6 +23,12 @@ import { Dialog } from '../../components/ui/Dialog'
 import { RowActionMenu } from '../../components/ui/RowActionMenu'
 import { Select } from '../../components/ui/Select'
 import { db } from '../../db/dexie'
+import {
+  getSyncStatus,
+  subscribeSyncStatus,
+  syncWithSupabase,
+  type SyncStatus,
+} from '../../db/sync'
 import { formatPaise, parseRupeesToPaise } from '../../lib/money'
 import { moneyEntrySchema } from '../../lib/schemas'
 import { useAppStore } from '../../store/useAppStore'
@@ -38,6 +46,7 @@ import {
 } from './categoryIcons'
 import { LedgerBackup } from './LedgerBackup'
 import { useLedger } from './useLedger'
+import { useMoneyCategories } from './useMoneyCategories'
 
 const ACCOUNT_FILTERS: Array<{ id: AccountKind | 'all'; label: string }> = [
   { id: 'all', label: 'All' },
@@ -123,10 +132,88 @@ function AnimatedPaise({
   )
 }
 
+function MoneySyncPill() {
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(() => getSyncStatus())
+
+  useEffect(() => {
+    return subscribeSyncStatus(setSyncStatus)
+  }, [])
+
+  const isSyncing = syncStatus.state === 'syncing'
+  const canSync =
+    syncStatus.state !== 'local_only' && syncStatus.state !== 'signed_out'
+
+  const dotClass =
+    syncStatus.state === 'synced'
+      ? 'bg-[#15803D]'
+      : syncStatus.state === 'syncing'
+        ? 'bg-[#1D4ED8] animate-pulse'
+        : syncStatus.state === 'offline'
+          ? 'bg-[#B45309]'
+          : syncStatus.state === 'error'
+            ? 'bg-[#BE123C]'
+            : 'bg-[#575754]'
+
+  const label =
+    syncStatus.state === 'synced'
+      ? 'Synced'
+      : syncStatus.state === 'syncing'
+        ? 'Syncing...'
+        : syncStatus.state === 'offline'
+          ? 'Offline'
+          : syncStatus.state === 'error'
+            ? 'Sync error'
+            : syncStatus.state === 'signed_out'
+              ? 'Sign in to sync'
+              : 'Local only'
+
+  async function handleSyncNow() {
+    if (!canSync || isSyncing) return
+    const res = await syncWithSupabase()
+    if (res.state === 'synced') {
+      toast.success('Money ledger synced')
+    } else if (res.state === 'error') {
+      toast.error(res.message)
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => void handleSyncNow()}
+      disabled={!canSync || isSyncing}
+      title={
+        syncStatus.state === 'error'
+          ? syncStatus.message
+          : canSync
+            ? 'Tap to sync across devices'
+            : label
+      }
+      className={[
+        'h-8 inline-flex items-center gap-1.5 px-2.5 text-xs font-medium rounded-[6px] border border-[#DADDD8] bg-[#EEF0F2] text-[#1C1C1C] transition-colors',
+        canSync && !isSyncing
+          ? 'hover:bg-[#ECEBE4] cursor-pointer'
+          : 'opacity-80 cursor-default',
+      ].join(' ')}
+    >
+      <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${dotClass}`} />
+      <span>{label}</span>
+      {canSync && (
+        <RefreshIcon
+          size={12}
+          className={`text-[#575754] ${isSyncing ? 'animate-spin' : ''}`}
+        />
+      )}
+    </button>
+  )
+}
+
 export function MoneyView() {
   const accountFilter = useAppStore((s) => s.accountFilter)
   const setAccountFilter = useAppStore((s) => s.setAccountFilter)
-  const customMoneyCategories = useAppStore((s) => s.customMoneyCategories)
+  const setActiveModule = useAppStore((s) => s.setActiveModule)
+  const setSelectedDate = useAppStore((s) => s.setSelectedDate)
+  const { customMoneyCategories } = useMoneyCategories()
   const prefersReducedMotion = useReducedMotion()
 
   const [entryModalOpen, setEntryModalOpen] = useState(false)
@@ -171,7 +258,10 @@ export function MoneyView() {
           </p>
         </div>
 
-        <LedgerBackup items={allItems} onImport={importTransactions} />
+        <div className="flex flex-wrap items-center gap-2">
+          <MoneySyncPill />
+          <LedgerBackup items={allItems} onImport={importTransactions} />
+        </div>
       </div>
 
       {/* Hairline Balance Summary Strip */}
@@ -425,6 +515,23 @@ export function MoneyView() {
                         <CategoryIcon icon={catIcon} size={12} />
                         <span className="truncate">{tx.category}</span>
                       </span>
+                      {tx.linkedPlanId && (
+                        <>
+                          <span className="text-[#DADDD8]">·</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedDate(tx.date)
+                              setActiveModule('calendar')
+                            }}
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] bg-[#1D4ED8]/10 text-[#1D4ED8] hover:bg-[#1D4ED8]/15 text-[11px] font-medium transition-colors cursor-pointer"
+                            title="Open linked calendar plan"
+                          >
+                            <CalendarIcon size={10} />
+                            <span>Plan</span>
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -490,6 +597,17 @@ export function MoneyView() {
           })}
         </div>
       )}
+
+      {/* Mobile Floating Quick-Add */}
+      <button
+        type="button"
+        onClick={openAddModal}
+        aria-label="Add money entry"
+        className="sm:hidden fixed bottom-20 right-4 z-20 h-12 px-4 inline-flex items-center gap-1.5 rounded-full bg-[#1C1C1C] text-[#FAFAFF] text-xs font-medium shadow-[0_8px_24px_rgba(28,28,28,0.22)] active:scale-95 transition-transform cursor-pointer"
+      >
+        <PlusIcon size={15} />
+        <span>Add Money</span>
+      </button>
 
       {/* Page-Specific Add / Edit Dialog */}
       <Dialog
@@ -564,11 +682,11 @@ function MoneyEntryForm({
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  const customMoneyCategories = useAppStore((s) => s.customMoneyCategories)
-  const addCustomMoneyCategory = useAppStore((s) => s.addCustomMoneyCategory)
-  const deleteCustomMoneyCategory = useAppStore(
-    (s) => s.deleteCustomMoneyCategory,
-  )
+  const {
+    customMoneyCategories,
+    addCustomMoneyCategory,
+    deleteCustomMoneyCategory,
+  } = useMoneyCategories()
 
   const [creatingCustom, setCreatingCustom] = useState(false)
   const [customName, setCustomName] = useState('')
@@ -607,7 +725,7 @@ function MoneyEntryForm({
     [customMoneyCategories],
   )
 
-  function handleCreateCustomCategory() {
+  async function handleCreateCustomCategory() {
     const trimmed = customName.trim()
     if (!trimmed) {
       setError('Enter a name for the custom category.')
@@ -618,7 +736,7 @@ function MoneyEntryForm({
       return
     }
     setError(null)
-    const created = addCustomMoneyCategory(trimmed, customIcon)
+    const created = await addCustomMoneyCategory(trimmed, customIcon)
     setCategory(created.name)
     setCustomName('')
     setCustomIcon('tag')
@@ -939,7 +1057,7 @@ function MoneyEntryForm({
                             type="button"
                             aria-label={`Remove custom category ${cat.name}`}
                             onClick={() => {
-                              deleteCustomMoneyCategory(cat.id)
+                              void deleteCustomMoneyCategory(cat.id)
                               if (active) setCategory('General')
                             }}
                             className="h-8 w-8 rounded-[6px] inline-flex items-center justify-center text-[#575754] hover:text-[#BE123C] hover:bg-[#BE123C]/10 transition-colors cursor-pointer shrink-0"

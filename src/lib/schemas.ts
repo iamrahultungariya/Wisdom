@@ -137,3 +137,12 @@ export const bhaktiNotebookSchema = z.object({
 })
 
 export type BhaktiNotebookInput = z.infer<typeof bhaktiNotebookSchema>
+
+export const habitSchema = z.object({
+  title: z.string().trim().min(1, 'Habit title is required').max(80),
+  fullTarget: z.string().trim().min(1, 'Full target is required').max(80),
+  liteTarget: z.string().trim().min(1, 'Lite target is required').max(80),
+  timeOfDay: z.enum(['morning', 'afternoon', 'evening', 'anytime']),
+})
+
+export type HabitInput = z.infer<typeof habitSchema>

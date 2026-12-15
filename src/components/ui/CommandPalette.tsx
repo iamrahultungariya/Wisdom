@@ -6,6 +6,7 @@ import {
   BhaktiIcon,
   BookmarkIcon,
   CalendarIcon,
+  HabitsIcon,
   HomeIcon,
   ManifestIcon,
   MoneyIcon,
@@ -46,7 +47,7 @@ const MODULE_COMMANDS: Array<{
   {
     module: 'home',
     label: 'Home',
-    subtitle: 'Today dashboard, vision spotlight & daily ritual',
+    subtitle: 'Today hub, quotes, vision spotlight & quick actions',
     Icon: HomeIcon,
   },
   {
@@ -66,6 +67,12 @@ const MODULE_COMMANDS: Array<{
     label: 'Schedule',
     subtitle: 'Daily time-blocks & streaks',
     Icon: ScheduleIcon,
+  },
+  {
+    module: 'habits',
+    label: 'Habits',
+    subtitle: 'Full / Lite consistency & rest tokens',
+    Icon: HabitsIcon,
   },
   {
     module: 'calendar',

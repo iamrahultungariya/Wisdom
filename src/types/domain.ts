@@ -3,6 +3,7 @@ export type AppModule =
   | 'vision'
   | 'manifest'
   | 'schedule'
+  | 'habits'
   | 'calendar'
   | 'posts'
   | 'youtube'
@@ -197,26 +198,6 @@ export interface BhaktiNotebook {
   target: number
 }
 
-// ---------------------------------------------------------------------------
-// 01. Vision Studio — Personal Vision Canvas
-// ---------------------------------------------------------------------------
-
-export interface MediaBlobRecord {
-  id: string
-  mimeType: string
-  blob: Blob
-  sizeBytes: number
-  durationMs?: number
-  fileName: string
-  createdAt: number
-}
-
-export interface VisionViewport {
-  x: number
-  y: number
-  zoom: number
-}
-
 export interface VisionBoard {
   id: string
   title: string
@@ -227,6 +208,15 @@ export interface VisionBoard {
   updatedAt: number
 }
 
+export interface MoneyCategoryRecord {
+  id: string
+  name: string
+  icon: string
+  createdAt: number
+  updatedAt: number
+}
+
+<<<<<<< HEAD
 export type VisionNodeType =
   | 'sticky'
   | 'richtext'
@@ -298,6 +288,22 @@ export interface VisionNode {
   updatedAt: number
 }
 
+export type HabitTimeOfDay = 'morning' | 'afternoon' | 'evening' | 'anytime'
+
+export type HabitLogLevel = 'full' | 'lite' | 'skip'
+
+export interface Habit {
+  id: string
+  title: string
+  fullTarget: string
+  liteTarget: string
+  timeOfDay: HabitTimeOfDay
+  archived?: boolean
+  createdAt: number
+  updatedAt: number
+}
+
+<<<<<<< HEAD
 export interface VisionEdge {
   id: string
   boardId: string
@@ -353,6 +359,16 @@ export interface AffirmationItem {
   category: string
   audioAssetId?: string
   isFavorite: boolean
+  createdAt: number
+  updatedAt: number
+}
+
+export interface HabitLog {
+  id: string
+  habitId: string
+  date: string
+  level: HabitLogLevel
+  skipReason?: string
   createdAt: number
   updatedAt: number
 }

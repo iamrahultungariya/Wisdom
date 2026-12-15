@@ -3,8 +3,11 @@ import type {
   AffirmationItem,
   BhaktiNotebook,
   CalendarPlan,
+  Habit,
+  HabitLog,
   ManifestEntry,
   MediaBlobRecord,
+  MoneyCategoryRecord,
   MoneyTransaction,
   PostItem,
   ScheduleBlock,
@@ -19,6 +22,9 @@ import type {
 
 export type SyncTableName =
   | 'transactions'
+  | 'money_categories'
+  | 'habits'
+  | 'habit_logs'
   | 'schedule_blocks'
   | 'calendar_plans'
   | 'social_accounts'
@@ -42,6 +48,9 @@ export interface DeletedRecord {
 
 class WisdomDatabase extends Dexie {
   transactions!: EntityTable<MoneyTransaction, 'id'>
+  moneyCategories!: EntityTable<MoneyCategoryRecord, 'id'>
+  habits!: EntityTable<Habit, 'id'>
+  habitLogs!: EntityTable<HabitLog, 'id'>
   scheduleBlocks!: EntityTable<ScheduleBlock, 'id'>
   calendarPlans!: EntityTable<CalendarPlan, 'id'>
   socialAccounts!: EntityTable<SocialAccount, 'id'>
@@ -118,6 +127,33 @@ class WisdomDatabase extends Dexie {
     })
     this.version(6).stores({
       transactions: 'id, date, type, account, category, createdAt, updatedAt',
+      scheduleBlocks:
+        'id, date, startTime, completed, linkedPlanId, linkedWatchLaterId, createdAt, updatedAt',
+      calendarPlans: 'id, date, kind, completed, createdAt, updatedAt',
+      socialAccounts: 'id, platform, username, fetchedAt, updatedAt, createdAt',
+      posts:
+        'id, status, platform, scheduledDate, socialAccountId, updatedAt, createdAt',
+      youtubeScripts:
+        'id, status, scheduledDate, socialAccountId, updatedAt, createdAt',
+      watchLaterPlaylists: 'id, category, name, updatedAt, createdAt',
+      watchLaterItems:
+        'id, platform, category, playlistId, watched, updatedAt, createdAt',
+      bhaktiNotebooks: 'notebookId',
+      deletedRecords: 'key, table, id, deletedAt',
+      mediaBlobs: 'id, mimeType, createdAt',
+      visionBoards: 'id, category, updatedAt, createdAt',
+      visionNodes:
+        'id, boardId, type, timelineStage, archivedAt, updatedAt, createdAt',
+      visionEdges: 'id, boardId, fromNodeId, toNodeId, createdAt',
+      manifestEntries:
+        'id, date, mode, method, unlockAt, archivedAt, updatedAt, createdAt',
+      affirmations: 'id, category, isFavorite, updatedAt, createdAt',
+    })
+    this.version(7).stores({
+      transactions: 'id, date, type, account, category, createdAt, updatedAt',
+      moneyCategories: 'id, name, createdAt, updatedAt',
+      habits: 'id, timeOfDay, archived, createdAt, updatedAt',
+      habitLogs: 'id, habitId, date, level, createdAt, updatedAt',
       scheduleBlocks:
         'id, date, startTime, completed, linkedPlanId, linkedWatchLaterId, createdAt, updatedAt',
       calendarPlans: 'id, date, kind, completed, createdAt, updatedAt',

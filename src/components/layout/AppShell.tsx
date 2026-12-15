@@ -12,6 +12,7 @@ import {
   BookmarkIcon,
   CalendarIcon,
   ChevronDownIcon,
+  HabitsIcon,
   HomeIcon,
   ManifestIcon,
   MoneyIcon,
@@ -39,21 +40,23 @@ const NAV_ITEMS: Array<{
   id: Exclude<AppModule, 'profile'>
   label: string
   Icon: typeof ScheduleIcon
+  group?: 'Planning & Mind' | 'Creator'
 }> = [
   { id: 'home', label: 'Home', Icon: HomeIcon },
-  { id: 'vision', label: 'Vision', Icon: VisionIcon },
-  { id: 'manifest', label: 'Manifest', Icon: ManifestIcon },
   { id: 'schedule', label: 'Schedule', Icon: ScheduleIcon },
-  { id: 'calendar', label: 'Calendar', Icon: CalendarIcon },
-  { id: 'posts', label: 'Posts', Icon: PostsIcon },
-  { id: 'youtube', label: 'YouTube', Icon: YouTubeIcon },
-  { id: 'watch_later', label: 'Watch Later', Icon: BookmarkIcon },
+  { id: 'habits', label: 'Habits', Icon: HabitsIcon },
   { id: 'money', label: 'Money', Icon: MoneyIcon },
-  { id: 'bhakti', label: 'Bhakti', Icon: BhaktiIcon },
+  { id: 'vision', label: 'Vision', Icon: VisionIcon, group: 'Planning & Mind' },
+  { id: 'manifest', label: 'Manifest', Icon: ManifestIcon, group: 'Planning & Mind' },
+  { id: 'calendar', label: 'Calendar', Icon: CalendarIcon, group: 'Planning & Mind' },
+  { id: 'bhakti', label: 'Bhakti', Icon: BhaktiIcon, group: 'Planning & Mind' },
+  { id: 'posts', label: 'Posts', Icon: PostsIcon, group: 'Creator' },
+  { id: 'youtube', label: 'YouTube', Icon: YouTubeIcon, group: 'Creator' },
+  { id: 'watch_later', label: 'Watch Later', Icon: BookmarkIcon, group: 'Creator' },
 ]
 
-const DESKTOP_PRIMARY_NAV = NAV_ITEMS.slice(0, 3)
-const DESKTOP_MORE_NAV = NAV_ITEMS.slice(3)
+const DESKTOP_PRIMARY_NAV = NAV_ITEMS.slice(0, 4)
+const DESKTOP_MORE_NAV = NAV_ITEMS.slice(4)
 
 const MOBILE_PRIMARY_NAV: Array<{
   id: Exclude<AppModule, 'profile'>
@@ -61,8 +64,8 @@ const MOBILE_PRIMARY_NAV: Array<{
   Icon: typeof ScheduleIcon
 }> = [
   { id: 'home', label: 'Home', Icon: HomeIcon },
-  { id: 'vision', label: 'Vision', Icon: VisionIcon },
-  { id: 'manifest', label: 'Manifest', Icon: ManifestIcon },
+  { id: 'schedule', label: 'Schedule', Icon: ScheduleIcon },
+  { id: 'money', label: 'Money', Icon: MoneyIcon },
 ]
 
 const MOBILE_MORE_NAV: Array<{
@@ -70,9 +73,10 @@ const MOBILE_MORE_NAV: Array<{
   label: string
   Icon: typeof ScheduleIcon
 }> = [
-  { id: 'schedule', label: 'Schedule', Icon: ScheduleIcon },
+  { id: 'habits', label: 'Habits', Icon: HabitsIcon },
+  { id: 'vision', label: 'Vision', Icon: VisionIcon },
+  { id: 'manifest', label: 'Manifest', Icon: ManifestIcon },
   { id: 'calendar', label: 'Calendar', Icon: CalendarIcon },
-  { id: 'money', label: 'Money', Icon: MoneyIcon },
   { id: 'posts', label: 'Posts', Icon: PostsIcon },
   { id: 'youtube', label: 'YouTube', Icon: YouTubeIcon },
   { id: 'watch_later', label: 'Watch Later', Icon: BookmarkIcon },
@@ -424,28 +428,44 @@ export function AppShell({
                       <div
                         role="menu"
                         aria-label="More modules"
-                        className="p-1 rounded-[10px] border border-[#DADDD8] bg-[#FAFAFF] shadow-[0_10px_28px_rgba(28,28,28,0.12)] surface-specular space-y-0.5"
+                        className="p-1.5 rounded-[10px] border border-[#DADDD8] bg-[#FAFAFF] shadow-[0_10px_28px_rgba(28,28,28,0.12)] surface-specular space-y-1 min-w-[184px]"
                       >
-                        {DESKTOP_MORE_NAV.map(({ id, label, Icon }) => {
-                          const isActive = activeModule === id
-                          return (
-                            <button
-                              key={id}
-                              type="button"
-                              role="menuitem"
-                              onClick={() => handleDesktopMoreSelect(id)}
-                              className={[
-                                'w-full h-8 flex items-center gap-2 px-2.5 text-xs font-medium rounded-[6px] transition-colors duration-100 cursor-pointer',
-                                isActive
-                                  ? 'bg-[#1C1C1C] text-[#FAFAFF]'
-                                  : 'text-[#1C1C1C] hover:bg-[#EEF0F2]',
-                              ].join(' ')}
-                            >
-                              <Icon size={14} />
-                              <span>{label}</span>
-                            </button>
-                          )
-                        })}
+                        {(['Planning & Mind', 'Creator'] as const).map(
+                          (groupName, idx) => (
+                            <div key={groupName}>
+                              {idx > 0 && (
+                                <div className="my-1 border-t border-[#DADDD8]" />
+                              )}
+                              <div className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#575754]">
+                                {groupName}
+                              </div>
+                              <div className="space-y-0.5">
+                                {DESKTOP_MORE_NAV.filter(
+                                  (item) => item.group === groupName,
+                                ).map(({ id, label, Icon }) => {
+                                  const isActive = activeModule === id
+                                  return (
+                                    <button
+                                      key={id}
+                                      type="button"
+                                      role="menuitem"
+                                      onClick={() => handleDesktopMoreSelect(id)}
+                                      className={[
+                                        'w-full h-8 flex items-center gap-2 px-2.5 text-xs font-medium rounded-[6px] transition-colors duration-100 cursor-pointer',
+                                        isActive
+                                          ? 'bg-[#1C1C1C] text-[#FAFAFF]'
+                                          : 'text-[#1C1C1C] hover:bg-[#EEF0F2]',
+                                      ].join(' ')}
+                                    >
+                                      <Icon size={14} />
+                                      <span>{label}</span>
+                                    </button>
+                                  )
+                                })}
+                              </div>
+                            </div>
+                          ),
+                        )}
                       </div>
                     </m.div>
                   )}
