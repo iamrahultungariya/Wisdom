@@ -19,7 +19,6 @@ interface VisionCanvasProps {
   nodes: VisionNode[]
   edges: VisionEdge[]
   viewport: VisionViewport
-  drawMode: boolean
   connectSourceId: string | null
   selectedIds: string[]
   onSelectIds: (ids: string[]) => void
@@ -31,10 +30,6 @@ interface VisionCanvasProps {
   onAchieveNode: (node: VisionNode) => void
   onSelectForConnect: (nodeId: string) => void
   onDeleteEdge: (edgeId: string) => void
-  onCreateDrawing: (
-    bounds: { x: number; y: number; width: number; height: number },
-    points: Array<{ x: number; y: number }>,
-  ) => void
   onDropMediaFiles: (files: FileList, canvasX: number, canvasY: number) => void
 }
 
@@ -68,16 +63,11 @@ type InteractionState =
       curX: number
       curY: number
     }
-  | {
-      kind: 'draw'
-      points: Array<{ x: number; y: number }>
-    }
 
 export function VisionCanvas({
   nodes,
   edges,
   viewport,
-  drawMode,
   connectSourceId,
   selectedIds,
   onSelectIds,
@@ -89,7 +79,6 @@ export function VisionCanvas({
   onAchieveNode,
   onSelectForConnect,
   onDeleteEdge,
-  onCreateDrawing,
   onDropMediaFiles,
 }: VisionCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -161,12 +150,6 @@ export function VisionCanvas({
       return
     }
 
-    if (drawMode && e.button === 0) {
-      const pt = clientToCanvas(e.clientX, e.clientY)
-      setInteraction({ kind: 'draw', points: [pt] })
-      return
-    }
-
     if (e.button === 0) {
       if (e.shiftKey) {
         const pt = clientToCanvas(e.clientX, e.clientY)
@@ -195,10 +178,15 @@ export function VisionCanvas({
     node: VisionNode,
   ) {
     const target = e.target as HTMLElement
-    if (target.closest('[data-no-drag="true"]')) {
+    if (
+      target.closest(
+        'input, textarea, select, button, a, label, [data-no-drag="true"]',
+      )
+    ) {
+      e.stopPropagation()
       return
     }
-    if (spacePressed || drawMode) return
+    if (spacePressed) return
 
     e.stopPropagation()
 
@@ -285,14 +273,6 @@ export function VisionCanvas({
       setInteraction({ ...interaction, curX: pt.x, curY: pt.y })
       return
     }
-
-    if (interaction.kind === 'draw') {
-      const pt = clientToCanvas(e.clientX, e.clientY)
-      setInteraction({
-        kind: 'draw',
-        points: [...interaction.points, pt],
-      })
-    }
   }
 
   function handlePointerUp() {
@@ -311,23 +291,6 @@ export function VisionCanvas({
         )
         .map((n) => n.id)
       onSelectIds(hits)
-    } else if (interaction.kind === 'draw' && interaction.points.length >= 2) {
-      const xs = interaction.points.map((p) => p.x)
-      const ys = interaction.points.map((p) => p.y)
-      const minX = Math.min(...xs) - 8
-      const minY = Math.min(...ys) - 8
-      const maxX = Math.max(...xs) + 8
-      const maxY = Math.max(...ys) + 8
-      const width = Math.max(40, Math.round(maxX - minX))
-      const height = Math.max(40, Math.round(maxY - minY))
-      const localPoints = interaction.points.map((p) => ({
-        x: Math.round(p.x - minX),
-        y: Math.round(p.y - minY),
-      }))
-      onCreateDrawing(
-        { x: Math.round(minX), y: Math.round(minY), width, height },
-        localPoints,
-      )
     }
     setInteraction({ kind: 'idle' })
   }
@@ -352,11 +315,7 @@ export function VisionCanvas({
       onDrop={handleDrop}
       className={[
         'relative w-full h-full overflow-hidden select-none touch-none bg-[#F6F7F9] dark:bg-[#111113]',
-        drawMode
-          ? 'cursor-crosshair'
-          : spacePressed
-            ? 'cursor-grab'
-            : 'cursor-default',
+        spacePressed ? 'cursor-grab' : 'cursor-default',
       ].join(' ')}
       style={{
         backgroundImage: [
@@ -431,21 +390,6 @@ export function VisionCanvas({
               </g>
             )
           })}
-
-          {/* Active Freehand Drawing Preview */}
-          {interaction.kind === 'draw' && interaction.points.length >= 2 && (
-            <path
-              d={interaction.points
-                .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x} ${p.y}`)
-                .join(' ')}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2.5}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="text-[#1C1C1C]"
-            />
-          )}
 
           {/* Marquee Selection Box */}
           {interaction.kind === 'marquee' && (

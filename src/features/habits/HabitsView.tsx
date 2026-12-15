@@ -684,7 +684,7 @@ export function HabitsView() {
 
                         <div className="mt-3.5 space-y-3">
                           {/* 7-day strip */}
-                          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#DADDD8]/70 bg-[#FAFAFF]/70 px-3 py-1.5">
+                          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#DADDD8] bg-[#FAFAFF] px-3 py-1.5">
                             <span className="text-[10px] font-medium uppercase tracking-wider text-[#575754]">
                               7-Day Rhythm
                             </span>

@@ -1,4 +1,5 @@
 import { useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { ChevronDownIcon } from '../../components/icons/Icons'
 import { DatePicker } from '../../components/ui/DatePicker'
 import { Select } from '../../components/ui/Select'
 import { formatDurationMs, useMediaUrl } from '../../lib/mediaStorage'
@@ -117,12 +118,12 @@ export function VisionNodeCard({
 }: VisionNodeCardProps) {
   const [newMilestone, setNewMilestone] = useState('')
   const [cropPresetOpen, setCropPresetOpen] = useState(false)
+  const [milestonesExpanded, setMilestonesExpanded] = useState(false)
 
   const stickyPalette =
     STICKY_COLORS.find((c) => c.id === node.data.color) ?? STICKY_COLORS[0]
 
   const isFrame = node.type === 'frame'
-  const isDrawing = node.type === 'drawing'
 
   function handleAddMilestone() {
     const trimmed = newMilestone.trim()
@@ -167,9 +168,7 @@ export function VisionNodeCard({
       ? `shadow-[0_4px_16px_rgba(28,28,28,0.06)] dark:shadow-[0_4px_16px_rgba(0,0,0,0.35)] ${stickyColorClass}`
       : isFrame
         ? 'bg-[#EEF0F2]/30 backdrop-blur-[2px] border-dashed border-[#DADDD8] rounded-[16px]'
-        : isDrawing
-          ? 'bg-transparent border-transparent'
-          : 'bg-[#FAFAFF] border-[#DADDD8] surface-specular'
+        : 'bg-[#FAFAFF] border-[#DADDD8] surface-specular'
 
   const stageLabel =
     STAGE_OPTIONS.find((s) => s.value === node.timelineStage)?.label ??
@@ -188,7 +187,9 @@ export function VisionNodeCard({
       style={{
         transform: `translate3d(${node.x}px, ${node.y}px, 0)`,
         width: node.width,
-        height: node.height,
+        ...(node.type === 'goal'
+          ? { minHeight: node.height, height: 'auto' }
+          : { height: node.height }),
         zIndex: isFrame ? 0 : selected ? node.zIndex + 50 : node.zIndex,
       }}
       className={[
@@ -284,7 +285,7 @@ export function VisionNodeCard({
             {node.locked ? 'Locked' : 'Lock'}
           </button>
 
-          {node.type !== 'frame' && node.type !== 'drawing' && (
+          {node.type !== 'frame' && (
             <button
               type="button"
               onClick={(e) => {
@@ -408,97 +409,133 @@ export function VisionNodeCard({
         />
       )}
 
-      {node.type === 'goal' && (
-        <div className="flex flex-col h-full p-3.5 gap-2.5 overflow-hidden">
-          <div
-            data-no-drag="true"
-            className="flex items-center justify-between gap-2"
-          >
-            <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-[5px] bg-[#EEF0F2] text-[#575754] border border-[#DADDD8]">
-              Goal
-            </span>
-            <DatePicker
-              ariaLabel="Goal target date"
-              size="sm"
-              optional
-              align="right"
-              placeholder="Target date"
-              value={node.data.targetDate ?? ''}
-              onChange={(iso) => onUpdateData(node.id, { targetDate: iso })}
-              className="w-[140px]"
-            />
-          </div>
+      {node.type === 'goal' && (() => {
+        const milestones = node.data.milestones ?? []
+        const hasMoreMilestones = milestones.length > 2
+        const visibleMilestones = milestonesExpanded
+          ? milestones
+          : milestones.slice(0, 2)
 
-          <input
-            data-no-drag="true"
-            type="text"
-            value={node.data.title ?? ''}
-            placeholder="Your goal..."
-            onChange={(e) => onUpdateData(node.id, { title: e.target.value })}
-            className="w-full bg-transparent text-[13px] font-semibold tracking-[-0.01em] text-[#1C1C1C] outline-none"
-          />
-
-          <div className="flex items-center gap-2">
-            <div className="flex-1 h-1.5 rounded-full bg-[#EEF0F2] overflow-hidden">
-              <div
-                className="h-full bg-[#1C1C1C] transition-all duration-200"
-                style={{ width: `${node.data.progress ?? 0}%` }}
+        return (
+          <div className="flex flex-col p-3.5 gap-2.5">
+            <div
+              data-no-drag="true"
+              onPointerDown={(e) => e.stopPropagation()}
+              className="flex items-center justify-between gap-2"
+            >
+              <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-[5px] bg-[#EEF0F2] text-[#575754] border border-[#DADDD8]">
+                Goal
+              </span>
+              <DatePicker
+                ariaLabel="Goal target date"
+                size="sm"
+                optional
+                align="right"
+                placeholder="Target date"
+                value={node.data.targetDate ?? ''}
+                onChange={(iso) => onUpdateData(node.id, { targetDate: iso })}
+                className="w-[140px]"
               />
             </div>
-            <span className="text-[10px] font-medium tabular-nums text-[#575754]">
-              {node.data.progress ?? 0}%
-            </span>
-          </div>
 
-          <div
-            data-no-drag="true"
-            className="flex-1 overflow-y-auto space-y-1.5 pr-0.5"
-          >
-            {(node.data.milestones ?? []).map((ms) => (
-              <label
-                key={ms.id}
-                className="flex items-center gap-2 text-xs text-[#1C1C1C] cursor-pointer"
-              >
-                <input
-                  type="checkbox"
-                  checked={ms.done}
-                  onChange={() => handleToggleMilestone(ms.id)}
-                  className="rounded border-[#DADDD8] accent-[#1C1C1C]"
-                />
-                <span className={ms.done ? 'line-through text-[#575754]' : ''}>
-                  {ms.title}
-                </span>
-              </label>
-            ))}
-          </div>
-
-          <div
-            data-no-drag="true"
-            className="flex items-center gap-1.5 pt-1.5 border-t border-[#DADDD8]"
-          >
             <input
+              data-no-drag="true"
+              onPointerDown={(e) => e.stopPropagation()}
               type="text"
-              value={newMilestone}
-              onChange={(e) => setNewMilestone(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  handleAddMilestone()
-                }
-              }}
-              placeholder="Add milestone..."
-              className="flex-1 min-w-0 text-xs bg-transparent text-[#1C1C1C] outline-none"
+              value={node.data.title ?? ''}
+              placeholder="Your goal..."
+              onChange={(e) => onUpdateData(node.id, { title: e.target.value })}
+              className="w-full bg-transparent text-[13px] font-semibold tracking-[-0.01em] text-[#1C1C1C] outline-none select-text cursor-text"
             />
-            <button
-              type="button"
-              onClick={handleAddMilestone}
-              className="text-[11px] font-medium px-2.5 py-1 rounded-[6px] bg-[#EEF0F2] hover:bg-[#ECEBE4] text-[#1C1C1C] border border-[#DADDD8] cursor-pointer"
+
+            <div className="flex items-center gap-2">
+              <div className="flex-1 h-1.5 rounded-full bg-[#EEF0F2] overflow-hidden">
+                <div
+                  className="h-full bg-[#1C1C1C] transition-all duration-200"
+                  style={{ width: `${node.data.progress ?? 0}%` }}
+                />
+              </div>
+              <span className="text-[10px] font-medium tabular-nums text-[#575754]">
+                {node.data.progress ?? 0}%
+              </span>
+            </div>
+
+            {milestones.length > 0 && (
+              <div
+                data-no-drag="true"
+                onPointerDown={(e) => e.stopPropagation()}
+                className="space-y-1.5"
+              >
+                {visibleMilestones.map((ms) => (
+                  <label
+                    key={ms.id}
+                    className="flex items-center gap-2 text-xs text-[#1C1C1C] cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={ms.done}
+                      onChange={() => handleToggleMilestone(ms.id)}
+                      className="rounded border-[#DADDD8] accent-[#1C1C1C] shrink-0"
+                    />
+                    <span
+                      className={`select-text cursor-text ${
+                        ms.done ? 'line-through text-[#575754]' : ''
+                      }`}
+                    >
+                      {ms.title}
+                    </span>
+                  </label>
+                ))}
+
+                {hasMoreMilestones && (
+                  <button
+                    type="button"
+                    onClick={() => setMilestonesExpanded((v) => !v)}
+                    className="inline-flex items-center gap-1 pt-0.5 text-[11px] font-medium text-[#1D4ED8] hover:underline cursor-pointer"
+                  >
+                    <ChevronDownIcon
+                      size={12}
+                      className={`transition-transform duration-150 ${
+                        milestonesExpanded ? 'rotate-180' : ''
+                      }`}
+                    />
+                    {milestonesExpanded
+                      ? 'Show less'
+                      : `${milestones.length - 2} more`}
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div
+              data-no-drag="true"
+              onPointerDown={(e) => e.stopPropagation()}
+              className="flex items-center gap-1.5 pt-1.5 border-t border-[#DADDD8]"
             >
-              Add
-            </button>
+              <input
+                type="text"
+                value={newMilestone}
+                onChange={(e) => setNewMilestone(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    handleAddMilestone()
+                  }
+                }}
+                placeholder="Add milestone..."
+                className="flex-1 min-w-0 text-xs bg-transparent text-[#1C1C1C] outline-none select-text cursor-text"
+              />
+              <button
+                type="button"
+                onClick={handleAddMilestone}
+                className="text-[11px] font-medium px-2.5 py-1 rounded-[6px] bg-[#EEF0F2] hover:bg-[#ECEBE4] text-[#1C1C1C] border border-[#DADDD8] cursor-pointer"
+              >
+                Add
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )
+      })()}
 
       {node.type === 'frame' && (
         <div className="px-3.5 py-2.5 border-b border-dashed border-[#DADDD8] flex items-center justify-between gap-2">

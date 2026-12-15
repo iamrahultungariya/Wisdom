@@ -246,13 +246,13 @@ export function HomeView({ user }: HomeViewProps) {
 
       {/* Quote + Hinglish Meaning Card */}
       <section className="surface-specular relative rounded-2xl border border-[#DADDD8] bg-[#ECEBE4] p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <label
               htmlFor="quote-category-select"
-              className="text-[11px] font-semibold uppercase tracking-wider text-[#575754]"
+              className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-[#575754]"
             >
-              Quote Topic
+              Topic
             </label>
             <Select
               id="quote-category-select"
@@ -267,7 +267,7 @@ export function HomeView({ user }: HomeViewProps) {
                 value: cat.id,
                 label: cat.label,
               }))}
-              className="w-40"
+              className="w-28 sm:w-40"
             />
           </div>
 
@@ -275,7 +275,7 @@ export function HomeView({ user }: HomeViewProps) {
             variant="secondary"
             size="sm"
             onClick={handleRefreshQuote}
-            className="bg-[#FAFAFF] active:scale-[0.98]"
+            className="shrink-0 bg-[#FAFAFF] active:scale-[0.98]"
           >
             <RefreshIcon
               size={13}

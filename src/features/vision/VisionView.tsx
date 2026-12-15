@@ -61,7 +61,6 @@ export function VisionView() {
   const [activeBoardId, setActiveBoardId] = useState<string | null>(null)
   const [subView, setSubView] = useState<VisionSubView>('canvas')
   const [selectedIds, setSelectedIds] = useState<string[]>([])
-  const [drawMode, setDrawMode] = useState(false)
   const [connectSourceId, setConnectSourceId] = useState<string | null>(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [addMenuOpen, setAddMenuOpen] = useState(false)
@@ -212,7 +211,6 @@ export function VisionView() {
           void handleUndo()
         }
       } else if (e.key === 'Escape') {
-        setDrawMode(false)
         setConnectSourceId(null)
         setSelectedIds([])
       }
@@ -628,13 +626,6 @@ export function VisionView() {
                         action: () =>
                           void addNode('link', { title: '', url: '' }),
                       },
-                      {
-                        label: drawMode ? 'Stop Drawing' : 'Freehand Draw',
-                        action: () => {
-                          setDrawMode((v) => !v)
-                          setConnectSourceId(null)
-                        },
-                      },
                     ].map((item) => (
                       <button
                         key={item.label}
@@ -685,8 +676,8 @@ export function VisionView() {
         </div>
       </div>
 
-      {/* Active Mode Status Pills (only visible when recording / drawing / connecting) */}
-      {(recording || drawMode || connectSourceId) && subView === 'canvas' && (
+      {/* Active Mode Status Pills (only visible when recording / connecting) */}
+      {(recording || connectSourceId) && subView === 'canvas' && (
         <div className="flex flex-wrap items-center gap-2">
           {recording && (
             <button
@@ -695,15 +686,6 @@ export function VisionView() {
               className="h-7 px-3 text-xs font-medium rounded-full bg-[#BE123C] text-[#FAFAFF] animate-pulse cursor-pointer"
             >
               Recording Voice Note — Click to Stop
-            </button>
-          )}
-          {drawMode && (
-            <button
-              type="button"
-              onClick={() => setDrawMode(false)}
-              className="h-7 px-3 text-xs font-medium rounded-full bg-[#1C1C1C] text-[#FAFAFF] cursor-pointer"
-            >
-              Drawing Mode Active — Click to Finish
             </button>
           )}
           {connectSourceId && (
@@ -753,7 +735,6 @@ export function VisionView() {
             nodes={activeCanvasNodes}
             edges={edges}
             viewport={activeBoard.viewport}
-            drawMode={drawMode}
             connectSourceId={connectSourceId}
             selectedIds={selectedIds}
             onSelectIds={setSelectedIds}
@@ -770,15 +751,6 @@ export function VisionView() {
               pushHistory()
               void db.visionEdges.delete(edgeId)
               toast('Connection removed')
-            }}
-            onCreateDrawing={(bounds, points) => {
-              void addNode(
-                'drawing',
-                {
-                  strokes: [{ points, color: '#1C1C1C', strokeWidth: 2.5 }],
-                },
-                bounds,
-              )
             }}
             onDropMediaFiles={(files, x, y) =>
               void handleFileUpload(files, 'image', x, y)
