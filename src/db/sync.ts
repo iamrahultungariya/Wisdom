@@ -1,3 +1,4 @@
+import Dexie from 'dexie'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { db, type SyncTableName } from './dexie'
 import { getSupabaseClient } from '../lib/supabase'
@@ -37,13 +38,15 @@ type SyncListener = (status: SyncStatus) => void
 
 const listeners = new Set<SyncListener>()
 let currentStatus: SyncStatus = { state: 'local_only' }
-let isApplyingRemote = false
+let remoteApplyDepth = 0
 let hooksAttached = false
 let syncInFlight: Promise<SyncStatus> | null = null
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 let realtimeChannel: RealtimeChannel | null = null
 let activeRealtimeUserId: string | null = null
+const pendingTombstoneWrites = new Set<Promise<unknown>>()
 
+const CLOCK_SKEW_OVERLAP_MS = 5 * 60 * 1000
 const LAST_SYNC_KEY_PREFIX = 'wisdom-last-sync-'
 const LAST_USER_KEY = 'wisdom-last-sync-user'
 
@@ -405,7 +408,7 @@ export function attachDexieSyncHooks() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const dexieTable = table as any
     dexieTable.hook('creating', (_primKey: string, obj: T) => {
-      if (isApplyingRemote) return
+      if (remoteApplyDepth > 0) return
       if (!obj.updatedAt) {
         obj.updatedAt = Date.now()
       }
@@ -413,7 +416,7 @@ export function attachDexieSyncHooks() {
     })
 
     dexieTable.hook('updating', (mods: Partial<T>) => {
-      if (isApplyingRemote) return
+      if (remoteApplyDepth > 0) return
       schedulePushSync()
       if (mods.updatedAt === undefined) {
         return { updatedAt: Date.now() }
@@ -422,14 +425,21 @@ export function attachDexieSyncHooks() {
     })
 
     dexieTable.hook('deleting', (primKey: string) => {
-      if (isApplyingRemote) return
+      if (remoteApplyDepth > 0) return
       const now = Date.now()
-      void db.deletedRecords.put({
-        key: `${tableName}:${primKey}`,
-        table: tableName,
-        id: primKey,
-        deletedAt: now,
+      // Always write tombstones outside any active caller transaction so
+      // db.transaction('rw', [db.habits, db.habitLogs], ...) never drops them.
+      const writePromise = Dexie.ignoreTransaction(() =>
+        db.deletedRecords.put({
+          key: `${tableName}:${primKey}`,
+          table: tableName,
+          id: primKey,
+          deletedAt: now,
+        }),
+      ).finally(() => {
+        pendingTombstoneWrites.delete(writePromise)
       })
+      pendingTombstoneWrites.add(writePromise)
       schedulePushSync()
     })
   }
@@ -458,117 +468,88 @@ async function applyRealtimeChange(
   row: Record<string, unknown> | null,
   oldRow: Record<string, unknown> | null,
 ) {
-  isApplyingRemote = true
+  remoteApplyDepth += 1
   try {
     const id = String(row?.id ?? oldRow?.id ?? '')
     if (!id) return
 
     const isDeleted = eventType === 'DELETE' || Boolean(row?.deleted_at)
 
-    if (tableName === 'transactions') {
+    const applySingle = async <
+      T extends { id: string; createdAt?: number; updatedAt?: number },
+    >(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      table: any,
+      mapper: (r: Record<string, unknown>) => T,
+    ) => {
+      const local = (await table.get(id)) as T | undefined
+      const localTs = local ? (local.updatedAt ?? local.createdAt ?? 0) : 0
       if (isDeleted) {
-        const local = await db.transactions.get(id)
         const remoteTs = Number(row?.deleted_at ?? row?.updated_at ?? 0)
-        if (
-          !local ||
-          remoteTs === 0 ||
-          remoteTs >= (local.updatedAt ?? local.createdAt)
-        ) {
-          await db.transactions.delete(id)
+        if (!local || remoteTs === 0 || remoteTs >= localTs) {
+          await table.delete(id)
         }
       } else if (row) {
-        const mapped = mapRemoteTransaction(row)
-        const local = await db.transactions.get(id)
-        if (
-          !local ||
-          (mapped.updatedAt ?? mapped.createdAt) >=
-            (local.updatedAt ?? local.createdAt)
-        ) {
-          await db.transactions.put(mapped)
+        const mapped = mapper(row)
+        const remoteTs = mapped.updatedAt ?? mapped.createdAt ?? 0
+        if (!local || remoteTs >= localTs) {
+          await table.put(mapped)
         }
       }
-    } else if (tableName === 'money_categories') {
-      if (isDeleted) {
-        const local = await db.moneyCategories.get(id)
-        const remoteTs = Number(row?.deleted_at ?? row?.updated_at ?? 0)
-        if (!local || remoteTs === 0 || remoteTs >= local.updatedAt) {
-          await db.moneyCategories.delete(id)
-        }
-      } else if (row) {
-        const mapped = mapRemoteMoneyCategory(row)
-        const local = await db.moneyCategories.get(id)
-        if (!local || mapped.updatedAt >= local.updatedAt) {
-          await db.moneyCategories.put(mapped)
-        }
-      }
-    } else if (tableName === 'habits') {
-      if (isDeleted) {
-        const local = await db.habits.get(id)
-        const remoteTs = Number(row?.deleted_at ?? row?.updated_at ?? 0)
-        if (!local || remoteTs === 0 || remoteTs >= local.updatedAt) {
-          await db.habits.delete(id)
-        }
-      } else if (row) {
-        const mapped = mapRemoteHabit(row)
-        const local = await db.habits.get(id)
-        if (!local || mapped.updatedAt >= local.updatedAt) {
-          await db.habits.put(mapped)
-        }
-      }
-    } else if (tableName === 'habit_logs') {
-      if (isDeleted) {
-        const local = await db.habitLogs.get(id)
-        const remoteTs = Number(row?.deleted_at ?? row?.updated_at ?? 0)
-        if (!local || remoteTs === 0 || remoteTs >= local.updatedAt) {
-          await db.habitLogs.delete(id)
-        }
-      } else if (row) {
-        const mapped = mapRemoteHabitLog(row)
-        const local = await db.habitLogs.get(id)
-        if (!local || mapped.updatedAt >= local.updatedAt) {
-          await db.habitLogs.put(mapped)
-        }
-      }
-    } else if (tableName === 'schedule_blocks') {
-      if (isDeleted) await db.scheduleBlocks.delete(id)
-      else if (row) await db.scheduleBlocks.put(mapRemoteSchedule(row))
-    } else if (tableName === 'calendar_plans') {
-      if (isDeleted) await db.calendarPlans.delete(id)
-      else if (row) await db.calendarPlans.put(mapRemotePlan(row))
-    } else if (tableName === 'social_accounts') {
-      if (isDeleted) await db.socialAccounts.delete(id)
-      else if (row) await db.socialAccounts.put(mapRemoteSocialAccount(row))
-    } else if (tableName === 'posts') {
-      if (isDeleted) await db.posts.delete(id)
-      else if (row) await db.posts.put(mapRemotePost(row))
-    } else if (tableName === 'youtube_scripts') {
-      if (isDeleted) await db.youtubeScripts.delete(id)
-      else if (row) await db.youtubeScripts.put(mapRemoteYouTubeScript(row))
-    } else if (tableName === 'watch_later_playlists') {
-      if (isDeleted) await db.watchLaterPlaylists.delete(id)
-      else if (row)
-        await db.watchLaterPlaylists.put(mapRemoteWatchLaterPlaylist(row))
-    } else if (tableName === 'watch_later_items') {
-      if (isDeleted) await db.watchLaterItems.delete(id)
-      else if (row) await db.watchLaterItems.put(mapRemoteWatchLaterItem(row))
-    } else if (tableName === 'vision_boards') {
-      if (isDeleted) await db.visionBoards.delete(id)
-      else if (row) await db.visionBoards.put(mapRemoteVisionBoard(row))
-    } else if (tableName === 'vision_nodes') {
-      if (isDeleted) await db.visionNodes.delete(id)
-      else if (row) await db.visionNodes.put(mapRemoteVisionNode(row))
-    } else if (tableName === 'vision_edges') {
-      if (isDeleted) await db.visionEdges.delete(id)
-      else if (row) await db.visionEdges.put(mapRemoteVisionEdge(row))
-    } else if (tableName === 'manifest_entries') {
-      if (isDeleted) await db.manifestEntries.delete(id)
-      else if (row) await db.manifestEntries.put(mapRemoteManifestEntry(row))
-    } else if (tableName === 'affirmations') {
-      if (isDeleted) await db.affirmations.delete(id)
-      else if (row) await db.affirmations.put(mapRemoteAffirmation(row))
+    }
+
+    switch (tableName) {
+      case 'transactions':
+        await applySingle(db.transactions, mapRemoteTransaction)
+        break
+      case 'money_categories':
+        await applySingle(db.moneyCategories, mapRemoteMoneyCategory)
+        break
+      case 'habits':
+        await applySingle(db.habits, mapRemoteHabit)
+        break
+      case 'habit_logs':
+        await applySingle(db.habitLogs, mapRemoteHabitLog)
+        break
+      case 'schedule_blocks':
+        await applySingle(db.scheduleBlocks, mapRemoteSchedule)
+        break
+      case 'calendar_plans':
+        await applySingle(db.calendarPlans, mapRemotePlan)
+        break
+      case 'social_accounts':
+        await applySingle(db.socialAccounts, mapRemoteSocialAccount)
+        break
+      case 'posts':
+        await applySingle(db.posts, mapRemotePost)
+        break
+      case 'youtube_scripts':
+        await applySingle(db.youtubeScripts, mapRemoteYouTubeScript)
+        break
+      case 'watch_later_playlists':
+        await applySingle(db.watchLaterPlaylists, mapRemoteWatchLaterPlaylist)
+        break
+      case 'watch_later_items':
+        await applySingle(db.watchLaterItems, mapRemoteWatchLaterItem)
+        break
+      case 'vision_boards':
+        await applySingle(db.visionBoards, mapRemoteVisionBoard)
+        break
+      case 'vision_nodes':
+        await applySingle(db.visionNodes, mapRemoteVisionNode)
+        break
+      case 'vision_edges':
+        await applySingle(db.visionEdges, mapRemoteVisionEdge)
+        break
+      case 'manifest_entries':
+        await applySingle(db.manifestEntries, mapRemoteManifestEntry)
+        break
+      case 'affirmations':
+        await applySingle(db.affirmations, mapRemoteAffirmation)
+        break
     }
   } finally {
-    isApplyingRemote = false
+    remoteApplyDepth = Math.max(0, remoteApplyDepth - 1)
   }
 }
 
@@ -669,7 +650,7 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
     const previousUser = localStorage.getItem(LAST_USER_KEY)
     if (previousUser && previousUser !== userId) {
       // Different account signed in on this browser — clear previous user's local cache
-      isApplyingRemote = true
+      remoteApplyDepth += 1
       try {
         await db.transaction(
           'rw',
@@ -685,6 +666,11 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
             db.youtubeScripts,
             db.watchLaterPlaylists,
             db.watchLaterItems,
+            db.visionBoards,
+            db.visionNodes,
+            db.visionEdges,
+            db.manifestEntries,
+            db.affirmations,
             db.deletedRecords,
           ],
           async () => {
@@ -699,11 +685,16 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
             await db.youtubeScripts.clear()
             await db.watchLaterPlaylists.clear()
             await db.watchLaterItems.clear()
+            await db.visionBoards.clear()
+            await db.visionNodes.clear()
+            await db.visionEdges.clear()
+            await db.manifestEntries.clear()
+            await db.affirmations.clear()
             await db.deletedRecords.clear()
           },
         )
       } finally {
-        isApplyingRemote = false
+        remoteApplyDepth = Math.max(0, remoteApplyDepth - 1)
       }
       localStorage.removeItem(`${LAST_SYNC_KEY_PREFIX}${userId}`)
     }
@@ -711,8 +702,281 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
 
     emitStatus({ state: 'syncing' })
 
+    if (pendingTombstoneWrites.size > 0) {
+      await Promise.allSettled(Array.from(pendingTombstoneWrites))
+    }
+
     const lastSyncedAt = forceFullPull ? 0 : getLastSyncedAt(userId)
     const syncStartedAt = Date.now()
+
+    // Phase 1: Push local soft-delete tombstones BEFORE pulling/pushing upserts
+    const tombstones = await db.deletedRecords.toArray()
+    if (tombstones.length > 0) {
+      const byTable = new Map<SyncTableName, typeof tombstones>()
+      for (const t of tombstones) {
+        const list = byTable.get(t.table) ?? []
+        list.push(t)
+        byTable.set(t.table, list)
+      }
+
+      const deleteResults = await Promise.all(
+        Array.from(byTable.entries()).map(async ([table, records]) => {
+          const ids = records.map((r) => r.id)
+          const now = Date.now()
+          return supabase
+            .from(table)
+            .update({ deleted_at: now, updated_at: now })
+            .eq('user_id', userId)
+            .in('id', ids)
+        }),
+      )
+
+      const delErr = deleteResults.find((r) => r.error !== null)?.error
+      if (delErr) {
+        const s: SyncStatus = { state: 'error', message: delErr.message }
+        emitStatus(s)
+        return s
+      }
+
+      await db.deletedRecords.bulkDelete(tombstones.map((t) => t.key))
+    }
+
+    // Phase 2: Pull remote changes (including tombstones on full pull, and with
+    // a 5-minute clock-skew overlap on incremental pulls so cross-device deletes
+    // are never missed due to client clock drift).
+    const buildPullQuery = (table: SyncTableName) => {
+      const q = supabase.from(table).select('*').eq('user_id', userId)
+      if (lastSyncedAt > 0) {
+        return q.gte('updated_at', Math.max(0, lastSyncedAt - CLOCK_SKEW_OVERLAP_MS))
+      }
+      return q
+    }
+
+    const [
+      txRemote,
+      moneyCategoriesRemote,
+      habitsRemote,
+      habitLogsRemote,
+      scheduleRemote,
+      plansRemote,
+      socialRemote,
+      postsRemote,
+      youtubeRemote,
+      watchLaterPlaylistsRemote,
+      watchLaterItemsRemote,
+      visionBoardsRemote,
+      visionNodesRemote,
+      visionEdgesRemote,
+      manifestEntriesRemote,
+      affirmationsRemote,
+    ] = await Promise.all([
+      buildPullQuery('transactions'),
+      buildPullQuery('money_categories'),
+      buildPullQuery('habits'),
+      buildPullQuery('habit_logs'),
+      buildPullQuery('schedule_blocks'),
+      buildPullQuery('calendar_plans'),
+      buildPullQuery('social_accounts'),
+      buildPullQuery('posts'),
+      buildPullQuery('youtube_scripts'),
+      buildPullQuery('watch_later_playlists'),
+      buildPullQuery('watch_later_items'),
+      buildPullQuery('vision_boards'),
+      buildPullQuery('vision_nodes'),
+      buildPullQuery('vision_edges'),
+      buildPullQuery('manifest_entries'),
+      buildPullQuery('affirmations'),
+    ])
+
+    const pullErr =
+      txRemote.error ??
+      moneyCategoriesRemote.error ??
+      habitsRemote.error ??
+      habitLogsRemote.error ??
+      scheduleRemote.error ??
+      plansRemote.error ??
+      socialRemote.error ??
+      postsRemote.error ??
+      youtubeRemote.error ??
+      watchLaterPlaylistsRemote.error ??
+      watchLaterItemsRemote.error ??
+      visionBoardsRemote.error ??
+      visionNodesRemote.error ??
+      visionEdgesRemote.error ??
+      manifestEntriesRemote.error ??
+      affirmationsRemote.error
+
+    if (pullErr) {
+      const s: SyncStatus = { state: 'error', message: pullErr.message }
+      emitStatus(s)
+      return s
+    }
+
+    const supersededIds = new Map<SyncTableName, Set<string>>()
+    const markSuperseded = (tableName: SyncTableName, id: string) => {
+      let set = supersededIds.get(tableName)
+      if (!set) {
+        set = new Set<string>()
+        supersededIds.set(tableName, set)
+      }
+      set.add(id)
+    }
+
+    remoteApplyDepth += 1
+    try {
+      await db.transaction(
+        'rw',
+        [
+          db.transactions,
+          db.moneyCategories,
+          db.habits,
+          db.habitLogs,
+          db.scheduleBlocks,
+          db.calendarPlans,
+          db.socialAccounts,
+          db.posts,
+          db.youtubeScripts,
+          db.watchLaterPlaylists,
+          db.watchLaterItems,
+          db.visionBoards,
+          db.visionNodes,
+          db.visionEdges,
+          db.manifestEntries,
+          db.affirmations,
+        ],
+        async () => {
+          const applyRows = async <
+            T extends { id: string; createdAt?: number; updatedAt?: number },
+          >(
+            tableName: SyncTableName,
+            rows: Record<string, unknown>[] | null,
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            table: any,
+            mapper: (r: Record<string, unknown>) => T,
+          ) => {
+            if (!rows || rows.length === 0) return
+            const ids = rows.map((r) => String(r.id))
+            const existingRows = (await table.bulkGet(ids)) as Array<
+              T | undefined
+            >
+            const existingMap = new Map<string, T>()
+            for (const ex of existingRows) {
+              if (ex) existingMap.set(ex.id, ex)
+            }
+
+            const toPut: T[] = []
+            const toDelete: string[] = []
+            for (const r of rows) {
+              const id = String(r.id)
+              const local = existingMap.get(id)
+              const localTs = local
+                ? (local.updatedAt ?? local.createdAt ?? 0)
+                : 0
+              if (r.deleted_at) {
+                const remoteDelTs = Number(r.deleted_at ?? r.updated_at ?? 0)
+                if (!local || remoteDelTs === 0 || remoteDelTs >= localTs) {
+                  if (local) toDelete.push(id)
+                  markSuperseded(tableName, id)
+                }
+              } else {
+                const mapped = mapper(r)
+                const remoteTs = mapped.updatedAt ?? mapped.createdAt ?? 0
+                if (!local || remoteTs >= localTs) {
+                  toPut.push(mapped)
+                  markSuperseded(tableName, id)
+                }
+              }
+            }
+            if (toPut.length > 0) await table.bulkPut(toPut)
+            if (toDelete.length > 0) await table.bulkDelete(toDelete)
+          }
+
+          await applyRows('transactions', txRemote.data, db.transactions, mapRemoteTransaction)
+          await applyRows(
+            'money_categories',
+            moneyCategoriesRemote.data,
+            db.moneyCategories,
+            mapRemoteMoneyCategory,
+          )
+          await applyRows('habits', habitsRemote.data, db.habits, mapRemoteHabit)
+          await applyRows('habit_logs', habitLogsRemote.data, db.habitLogs, mapRemoteHabitLog)
+          await applyRows(
+            'schedule_blocks',
+            scheduleRemote.data,
+            db.scheduleBlocks,
+            mapRemoteSchedule,
+          )
+          await applyRows('calendar_plans', plansRemote.data, db.calendarPlans, mapRemotePlan)
+          await applyRows(
+            'social_accounts',
+            socialRemote.data,
+            db.socialAccounts,
+            mapRemoteSocialAccount,
+          )
+          await applyRows('posts', postsRemote.data, db.posts, mapRemotePost)
+          await applyRows(
+            'youtube_scripts',
+            youtubeRemote.data,
+            db.youtubeScripts,
+            mapRemoteYouTubeScript,
+          )
+          await applyRows(
+            'watch_later_playlists',
+            watchLaterPlaylistsRemote.data,
+            db.watchLaterPlaylists,
+            mapRemoteWatchLaterPlaylist,
+          )
+          await applyRows(
+            'watch_later_items',
+            watchLaterItemsRemote.data,
+            db.watchLaterItems,
+            mapRemoteWatchLaterItem,
+          )
+          await applyRows(
+            'vision_boards',
+            visionBoardsRemote.data,
+            db.visionBoards,
+            mapRemoteVisionBoard,
+          )
+          await applyRows(
+            'vision_nodes',
+            visionNodesRemote.data,
+            db.visionNodes,
+            mapRemoteVisionNode,
+          )
+          await applyRows(
+            'vision_edges',
+            visionEdgesRemote.data,
+            db.visionEdges,
+            mapRemoteVisionEdge,
+          )
+          await applyRows(
+            'manifest_entries',
+            manifestEntriesRemote.data,
+            db.manifestEntries,
+            mapRemoteManifestEntry,
+          )
+          await applyRows(
+            'affirmations',
+            affirmationsRemote.data,
+            db.affirmations,
+            mapRemoteAffirmation,
+          )
+        },
+      )
+    } finally {
+      remoteApplyDepth = Math.max(0, remoteApplyDepth - 1)
+    }
+
+    // Phase 3: Push dirty local records (excluding any just updated/deleted by remote)
+    const isDirtyLocal = (
+      tableName: SyncTableName,
+      id: string,
+      ts: number,
+    ): boolean => {
+      if (supersededIds.get(tableName)?.has(id)) return false
+      return lastSyncedAt === 0 || ts > lastSyncedAt
+    }
 
     const [
       txLocal,
@@ -731,7 +995,6 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       visionEdgesLocal,
       manifestEntriesLocal,
       affirmationsLocal,
-      tombstones,
     ] = await Promise.all([
       db.transactions.toArray(),
       db.moneyCategories.toArray(),
@@ -749,73 +1012,56 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       db.visionEdges.toArray(),
       db.manifestEntries.toArray(),
       db.affirmations.toArray(),
-      db.deletedRecords.toArray(),
     ])
 
-    const dirtyTx =
-      lastSyncedAt === 0
-        ? txLocal
-        : txLocal.filter((r) => (r.updatedAt ?? r.createdAt) > lastSyncedAt)
-    const dirtyMoneyCategories =
-      lastSyncedAt === 0
-        ? moneyCategoriesLocal
-        : moneyCategoriesLocal.filter((r) => r.updatedAt > lastSyncedAt)
-    const dirtyHabits =
-      lastSyncedAt === 0
-        ? habitsLocal
-        : habitsLocal.filter((r) => r.updatedAt > lastSyncedAt)
-    const dirtyHabitLogs =
-      lastSyncedAt === 0
-        ? habitLogsLocal
-        : habitLogsLocal.filter((r) => r.updatedAt > lastSyncedAt)
-    const dirtySchedule =
-      lastSyncedAt === 0
-        ? scheduleLocal
-        : scheduleLocal.filter((r) => (r.updatedAt ?? r.createdAt) > lastSyncedAt)
-    const dirtyPlans =
-      lastSyncedAt === 0
-        ? plansLocal
-        : plansLocal.filter((r) => (r.updatedAt ?? r.createdAt) > lastSyncedAt)
-    const dirtySocial =
-      lastSyncedAt === 0
-        ? socialLocal
-        : socialLocal.filter((r) => r.updatedAt > lastSyncedAt)
-    const dirtyPosts =
-      lastSyncedAt === 0
-        ? postsLocal
-        : postsLocal.filter((r) => r.updatedAt > lastSyncedAt)
-    const dirtyYoutube =
-      lastSyncedAt === 0
-        ? youtubeLocal
-        : youtubeLocal.filter((r) => r.updatedAt > lastSyncedAt)
-    const dirtyWatchLaterPlaylists =
-      lastSyncedAt === 0
-        ? watchLaterPlaylistsLocal
-        : watchLaterPlaylistsLocal.filter((r) => r.updatedAt > lastSyncedAt)
-    const dirtyWatchLaterItems =
-      lastSyncedAt === 0
-        ? watchLaterItemsLocal
-        : watchLaterItemsLocal.filter((r) => r.updatedAt > lastSyncedAt)
-    const dirtyVisionBoards =
-      lastSyncedAt === 0
-        ? visionBoardsLocal
-        : visionBoardsLocal.filter((r) => r.updatedAt > lastSyncedAt)
-    const dirtyVisionNodes =
-      lastSyncedAt === 0
-        ? visionNodesLocal
-        : visionNodesLocal.filter((r) => r.updatedAt > lastSyncedAt)
-    const dirtyVisionEdges =
-      lastSyncedAt === 0
-        ? visionEdgesLocal
-        : visionEdgesLocal.filter((r) => r.createdAt > lastSyncedAt)
-    const dirtyManifestEntries =
-      lastSyncedAt === 0
-        ? manifestEntriesLocal
-        : manifestEntriesLocal.filter((r) => r.updatedAt > lastSyncedAt)
-    const dirtyAffirmations =
-      lastSyncedAt === 0
-        ? affirmationsLocal
-        : affirmationsLocal.filter((r) => r.updatedAt > lastSyncedAt)
+    const dirtyTx = txLocal.filter((r) =>
+      isDirtyLocal('transactions', r.id, r.updatedAt ?? r.createdAt),
+    )
+    const dirtyMoneyCategories = moneyCategoriesLocal.filter((r) =>
+      isDirtyLocal('money_categories', r.id, r.updatedAt),
+    )
+    const dirtyHabits = habitsLocal.filter((r) =>
+      isDirtyLocal('habits', r.id, r.updatedAt),
+    )
+    const dirtyHabitLogs = habitLogsLocal.filter((r) =>
+      isDirtyLocal('habit_logs', r.id, r.updatedAt),
+    )
+    const dirtySchedule = scheduleLocal.filter((r) =>
+      isDirtyLocal('schedule_blocks', r.id, r.updatedAt ?? r.createdAt),
+    )
+    const dirtyPlans = plansLocal.filter((r) =>
+      isDirtyLocal('calendar_plans', r.id, r.updatedAt ?? r.createdAt),
+    )
+    const dirtySocial = socialLocal.filter((r) =>
+      isDirtyLocal('social_accounts', r.id, r.updatedAt),
+    )
+    const dirtyPosts = postsLocal.filter((r) =>
+      isDirtyLocal('posts', r.id, r.updatedAt),
+    )
+    const dirtyYoutube = youtubeLocal.filter((r) =>
+      isDirtyLocal('youtube_scripts', r.id, r.updatedAt),
+    )
+    const dirtyWatchLaterPlaylists = watchLaterPlaylistsLocal.filter((r) =>
+      isDirtyLocal('watch_later_playlists', r.id, r.updatedAt),
+    )
+    const dirtyWatchLaterItems = watchLaterItemsLocal.filter((r) =>
+      isDirtyLocal('watch_later_items', r.id, r.updatedAt),
+    )
+    const dirtyVisionBoards = visionBoardsLocal.filter((r) =>
+      isDirtyLocal('vision_boards', r.id, r.updatedAt),
+    )
+    const dirtyVisionNodes = visionNodesLocal.filter((r) =>
+      isDirtyLocal('vision_nodes', r.id, r.updatedAt),
+    )
+    const dirtyVisionEdges = visionEdgesLocal.filter((r) =>
+      isDirtyLocal('vision_edges', r.id, r.createdAt),
+    )
+    const dirtyManifestEntries = manifestEntriesLocal.filter((r) =>
+      isDirtyLocal('manifest_entries', r.id, r.updatedAt),
+    )
+    const dirtyAffirmations = affirmationsLocal.filter((r) =>
+      isDirtyLocal('affirmations', r.id, r.updatedAt),
+    )
 
     const upsertResults = await Promise.all([
       dirtyTx.length > 0
@@ -1115,238 +1361,6 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       const s: SyncStatus = { state: 'error', message: upsertErr.message }
       emitStatus(s)
       return s
-    }
-
-    // Push soft-delete tombstones
-    if (tombstones.length > 0) {
-      const byTable = new Map<SyncTableName, typeof tombstones>()
-      for (const t of tombstones) {
-        const list = byTable.get(t.table) ?? []
-        list.push(t)
-        byTable.set(t.table, list)
-      }
-
-      const deleteResults = await Promise.all(
-        Array.from(byTable.entries()).map(async ([table, records]) => {
-          const ids = records.map((r) => r.id)
-          const now = Date.now()
-          return supabase
-            .from(table)
-            .update({ deleted_at: now, updated_at: now })
-            .eq('user_id', userId)
-            .in('id', ids)
-        }),
-      )
-
-      const delErr = deleteResults.find((r) => r.error !== null)?.error
-      if (delErr) {
-        const s: SyncStatus = { state: 'error', message: delErr.message }
-        emitStatus(s)
-        return s
-      }
-
-      await db.deletedRecords.bulkDelete(tombstones.map((t) => t.key))
-    }
-
-    // Incremental pull: only rows changed since lastSyncedAt
-    const buildPullQuery = (table: SyncTableName) => {
-      const q = supabase.from(table).select('*').eq('user_id', userId)
-      if (lastSyncedAt > 0) {
-        return q.gt('updated_at', lastSyncedAt)
-      }
-      return q.is('deleted_at', null)
-    }
-
-    const [
-      txRemote,
-      moneyCategoriesRemote,
-      habitsRemote,
-      habitLogsRemote,
-      scheduleRemote,
-      plansRemote,
-      socialRemote,
-      postsRemote,
-      youtubeRemote,
-      watchLaterPlaylistsRemote,
-      watchLaterItemsRemote,
-      visionBoardsRemote,
-      visionNodesRemote,
-      visionEdgesRemote,
-      manifestEntriesRemote,
-      affirmationsRemote,
-    ] = await Promise.all([
-      buildPullQuery('transactions'),
-      buildPullQuery('money_categories'),
-      buildPullQuery('habits'),
-      buildPullQuery('habit_logs'),
-      buildPullQuery('schedule_blocks'),
-      buildPullQuery('calendar_plans'),
-      buildPullQuery('social_accounts'),
-      buildPullQuery('posts'),
-      buildPullQuery('youtube_scripts'),
-      buildPullQuery('watch_later_playlists'),
-      buildPullQuery('watch_later_items'),
-      buildPullQuery('vision_boards'),
-      buildPullQuery('vision_nodes'),
-      buildPullQuery('vision_edges'),
-      buildPullQuery('manifest_entries'),
-      buildPullQuery('affirmations'),
-    ])
-
-    const pullErr =
-      txRemote.error ??
-      moneyCategoriesRemote.error ??
-      habitsRemote.error ??
-      habitLogsRemote.error ??
-      scheduleRemote.error ??
-      plansRemote.error ??
-      socialRemote.error ??
-      postsRemote.error ??
-      youtubeRemote.error ??
-      watchLaterPlaylistsRemote.error ??
-      watchLaterItemsRemote.error ??
-      visionBoardsRemote.error ??
-      visionNodesRemote.error ??
-      visionEdgesRemote.error ??
-      manifestEntriesRemote.error ??
-      affirmationsRemote.error
-
-    if (pullErr) {
-      const s: SyncStatus = { state: 'error', message: pullErr.message }
-      emitStatus(s)
-      return s
-    }
-
-    isApplyingRemote = true
-    try {
-      await db.transaction(
-        'rw',
-        [
-          db.transactions,
-          db.moneyCategories,
-          db.habits,
-          db.habitLogs,
-          db.scheduleBlocks,
-          db.calendarPlans,
-          db.socialAccounts,
-          db.posts,
-          db.youtubeScripts,
-          db.watchLaterPlaylists,
-          db.watchLaterItems,
-          db.visionBoards,
-          db.visionNodes,
-          db.visionEdges,
-          db.manifestEntries,
-          db.affirmations,
-        ],
-        async () => {
-          const applyRows = async <
-            T extends { id: string; createdAt?: number; updatedAt?: number },
-          >(
-            rows: Record<string, unknown>[] | null,
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            table: any,
-            mapper: (r: Record<string, unknown>) => T,
-          ) => {
-            if (!rows || rows.length === 0) return
-            const ids = rows.map((r) => String(r.id))
-            const existingRows = (await table.bulkGet(ids)) as Array<
-              T | undefined
-            >
-            const existingMap = new Map<string, T>()
-            for (const ex of existingRows) {
-              if (ex) existingMap.set(ex.id, ex)
-            }
-
-            const toPut: T[] = []
-            const toDelete: string[] = []
-            for (const r of rows) {
-              const id = String(r.id)
-              const local = existingMap.get(id)
-              const localTs = local
-                ? (local.updatedAt ?? local.createdAt ?? 0)
-                : 0
-              if (r.deleted_at) {
-                const remoteDelTs = Number(r.deleted_at ?? r.updated_at ?? 0)
-                if (!local || remoteDelTs === 0 || remoteDelTs >= localTs) {
-                  toDelete.push(id)
-                }
-              } else {
-                const mapped = mapper(r)
-                const remoteTs = mapped.updatedAt ?? mapped.createdAt ?? 0
-                if (!local || remoteTs >= localTs) {
-                  toPut.push(mapped)
-                }
-              }
-            }
-            if (toPut.length > 0) await table.bulkPut(toPut)
-            if (toDelete.length > 0) await table.bulkDelete(toDelete)
-          }
-
-          await applyRows(txRemote.data, db.transactions, mapRemoteTransaction)
-          await applyRows(
-            moneyCategoriesRemote.data,
-            db.moneyCategories,
-            mapRemoteMoneyCategory,
-          )
-          await applyRows(habitsRemote.data, db.habits, mapRemoteHabit)
-          await applyRows(habitLogsRemote.data, db.habitLogs, mapRemoteHabitLog)
-          await applyRows(
-            scheduleRemote.data,
-            db.scheduleBlocks,
-            mapRemoteSchedule,
-          )
-          await applyRows(plansRemote.data, db.calendarPlans, mapRemotePlan)
-          await applyRows(
-            socialRemote.data,
-            db.socialAccounts,
-            mapRemoteSocialAccount,
-          )
-          await applyRows(postsRemote.data, db.posts, mapRemotePost)
-          await applyRows(
-            youtubeRemote.data,
-            db.youtubeScripts,
-            mapRemoteYouTubeScript,
-          )
-          await applyRows(
-            watchLaterPlaylistsRemote.data,
-            db.watchLaterPlaylists,
-            mapRemoteWatchLaterPlaylist,
-          )
-          await applyRows(
-            watchLaterItemsRemote.data,
-            db.watchLaterItems,
-            mapRemoteWatchLaterItem,
-          )
-          await applyRows(
-            visionBoardsRemote.data,
-            db.visionBoards,
-            mapRemoteVisionBoard,
-          )
-          await applyRows(
-            visionNodesRemote.data,
-            db.visionNodes,
-            mapRemoteVisionNode,
-          )
-          await applyRows(
-            visionEdgesRemote.data,
-            db.visionEdges,
-            mapRemoteVisionEdge,
-          )
-          await applyRows(
-            manifestEntriesRemote.data,
-            db.manifestEntries,
-            mapRemoteManifestEntry,
-          )
-          await applyRows(
-            affirmationsRemote.data,
-            db.affirmations,
-            mapRemoteAffirmation,
-          )
-        },
-      )
-    } finally {
-      isApplyingRemote = false
     }
 
     setLastSyncedAt(userId, syncStartedAt)

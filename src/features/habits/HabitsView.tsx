@@ -1,4 +1,3 @@
-import * as Dialog from '@radix-ui/react-dialog'
 import { addDays, format, parseISO, subDays } from 'date-fns'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
@@ -7,14 +6,18 @@ import {
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  CloseIcon,
   EditIcon,
   HabitsIcon,
   PlusIcon,
   ScheduleIcon,
   TrashIcon,
 } from '../../components/icons/Icons'
+import { Button } from '../../components/ui/Button'
 import { ConfirmDeleteDialog } from '../../components/ui/ConfirmDeleteDialog'
+import { DatePicker } from '../../components/ui/DatePicker'
+import { Dialog } from '../../components/ui/Dialog'
+import { Select } from '../../components/ui/Select'
+import { TimePicker } from '../../components/ui/TimePicker'
 import { db } from '../../db/dexie'
 import { habitSchema } from '../../lib/schemas'
 import { useAppStore } from '../../store/useAppStore'
@@ -112,7 +115,15 @@ const STARTER_HABITS: Array<{
   },
 ]
 
-const SCHEDULE_DURATIONS = [10, 15, 30, 45, 60]
+const SCHEDULE_DURATIONS = [10, 15, 30, 45, 60, 90]
+const DURATION_OPTIONS = SCHEDULE_DURATIONS.map((m) => ({
+  value: String(m),
+  label: `${m} minutes`,
+}))
+const TIME_OF_DAY_OPTIONS = TIME_BUCKETS.map((b) => ({
+  value: b.id,
+  label: b.label,
+}))
 
 function formatHabitDateLabel(dateIso: string, todayIso: string): string {
   if (dateIso === todayIso) return 'Today'
@@ -151,6 +162,7 @@ export function HabitsView() {
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null)
   const [habitToDelete, setHabitToDelete] = useState<Habit | null>(null)
   const [scheduleHabit, setScheduleHabit] = useState<Habit | null>(null)
+  const [scheduleDate, setScheduleDate] = useState(todayIso)
   const [scheduleStartTime, setScheduleStartTime] = useState('07:30')
   const [scheduleDuration, setScheduleDuration] = useState(30)
 
@@ -357,6 +369,7 @@ export function HabitsView() {
   const openScheduleModal = (habit: Habit) => {
     const bucket = TIME_BUCKETS.find((b) => b.id === habit.timeOfDay)
     setScheduleHabit(habit)
+    setScheduleDate(selectedDate)
     setScheduleStartTime(bucket?.defaultTime ?? '11:00')
     setScheduleDuration(30)
   }
@@ -370,7 +383,7 @@ export function HabitsView() {
     await db.scheduleBlocks.put({
       id: crypto.randomUUID(),
       title: `${scheduleHabit.title} (${scheduleHabit.fullTarget})`,
-      date: selectedDate,
+      date: scheduleDate,
       startTime: scheduleStartTime,
       durationMinutes: safeDuration,
       completed: false,
@@ -405,33 +418,34 @@ export function HabitsView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center rounded-lg border border-[#DADDD8] bg-[#EEF0F2] p-0.5 text-xs">
+          <div className="inline-flex items-center gap-1 rounded-[8px] border border-[#DADDD8] bg-[#EEF0F2] p-1">
             <button
               type="button"
               onClick={() =>
                 setSelectedDate(format(subDays(parseISO(selectedDate), 1), 'yyyy-MM-dd'))
               }
-              className="inline-flex items-center justify-center rounded-md px-2 py-1 text-[#575754] hover:bg-[#FAFAFF] hover:text-[#1C1C1C]"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-[5px] text-[#575754] transition hover:bg-[#FAFAFF] hover:text-[#1C1C1C] cursor-pointer"
               aria-label="Previous day"
               title="Previous day"
             >
               <ChevronLeftIcon size={14} />
             </button>
-            <button
-              type="button"
-              onClick={() => setSelectedDate(todayIso)}
-              className="min-w-[84px] rounded-md px-2.5 py-1 text-center font-medium text-[#1C1C1C] hover:bg-[#FAFAFF]"
-              title="Jump to Today"
-            >
-              {selectedDateLabel}
-            </button>
+            <DatePicker
+              value={selectedDate}
+              onChange={(iso) => {
+                if (iso) setSelectedDate(iso)
+              }}
+              size="sm"
+              ariaLabel="Select habit date"
+              className="w-[136px]"
+            />
             <button
               type="button"
               onClick={() =>
                 setSelectedDate(format(addDays(parseISO(selectedDate), 1), 'yyyy-MM-dd'))
               }
               disabled={selectedDate >= tomorrowIso}
-              className="inline-flex items-center justify-center rounded-md px-2 py-1 text-[#575754] hover:bg-[#FAFAFF] hover:text-[#1C1C1C] disabled:opacity-40"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-[5px] text-[#575754] transition hover:bg-[#FAFAFF] hover:text-[#1C1C1C] disabled:opacity-40 cursor-pointer"
               aria-label="Next day"
               title="Next day"
             >
@@ -439,14 +453,15 @@ export function HabitsView() {
             </button>
           </div>
 
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="sm"
             onClick={openCreateModal}
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-[#1C1C1C] px-3 py-2 text-xs font-medium text-[#FAFAFF] hover:opacity-90"
+            className="hidden sm:inline-flex"
           >
             <PlusIcon size={14} />
             New Habit
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -572,143 +587,179 @@ export function HabitsView() {
                   </span>
                 </div>
 
-                <div className="grid gap-3 md:grid-cols-2">
+                <div className="grid gap-3.5 md:grid-cols-2">
                   {bucketHabits.map((habit) => {
                     const currentLog = logByHabitAndDate.get(
                       `${habit.id}:${selectedDate}`,
                     )
                     const hLogs = logsByHabitId.get(habit.id) ?? []
                     const streak = computeHabitStreak(hLogs, todayIso)
+                    const statusAccent =
+                      currentLog?.level === 'full'
+                        ? 'border-l-[#15803D]'
+                        : currentLog?.level === 'lite'
+                          ? 'border-l-[#1D4ED8]'
+                          : currentLog?.level === 'skip'
+                            ? 'border-l-[#B45309]'
+                            : 'border-l-[#DADDD8]'
 
                     return (
-                      <div
+                      <article
                         key={habit.id}
-                        className="surface-specular rounded-xl border border-[#DADDD8] bg-[#EEF0F2] p-4"
+                        className={`surface-specular group relative flex flex-col justify-between rounded-2xl border border-[#DADDD8] border-l-4 ${statusAccent} bg-[#EEF0F2] p-4 transition-all duration-150 hover:border-[#C5C8C2]`}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <h3 className="text-sm font-semibold text-[#1C1C1C]">
-                                {habit.title}
-                              </h3>
-                              <span className="rounded-md border border-[#DADDD8] bg-[#FAFAFF] px-1.5 py-0.5 text-[11px] font-medium text-[#15803D]">
-                                {streak}d streak
-                              </span>
+                        <div>
+                          {/* Card Header */}
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="truncate text-[15px] font-semibold tracking-tight text-[#1C1C1C]">
+                                  {habit.title}
+                                </h3>
+                                <span
+                                  className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                                    streak > 0
+                                      ? 'border-[#15803D]/25 bg-[#15803D]/10 text-[#15803D]'
+                                      : 'border-[#DADDD8] bg-[#FAFAFF] text-[#575754]'
+                                  }`}
+                                >
+                                  {streak}d streak
+                                </span>
+                              </div>
                             </div>
-                            <div className="mt-1 space-y-0.5 text-xs text-[#575754]">
-                              <div>
-                                <span className="font-medium text-[#1C1C1C]">Full:</span>{' '}
+
+                            <div className="flex shrink-0 items-center gap-1 rounded-lg border border-[#DADDD8] bg-[#FAFAFF] p-0.5">
+                              <button
+                                type="button"
+                                onClick={() => openScheduleModal(habit)}
+                                title="Block in Schedule"
+                                aria-label="Block in Schedule"
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#575754] transition hover:bg-[#ECEBE4] hover:text-[#1C1C1C] cursor-pointer"
+                              >
+                                <ScheduleIcon size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openEditModal(habit)}
+                                title="Edit habit"
+                                aria-label="Edit habit"
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#575754] transition hover:bg-[#ECEBE4] hover:text-[#1C1C1C] cursor-pointer"
+                              >
+                                <EditIcon size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setHabitToDelete(habit)}
+                                title="Delete habit"
+                                aria-label="Delete habit"
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[#575754] transition hover:bg-[#BE123C]/10 hover:text-[#BE123C] cursor-pointer"
+                              >
+                                <TrashIcon size={13} />
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Structured Full / Lite Targets */}
+                          <div className="mt-3 grid grid-cols-2 gap-2">
+                            <div className="rounded-xl border border-[#DADDD8] bg-[#FAFAFF] px-3 py-2">
+                              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#15803D]">
+                                <span className="h-1.5 w-1.5 rounded-full bg-[#15803D]" />
+                                Full Target
+                              </div>
+                              <div className="mt-0.5 truncate text-xs font-medium text-[#1C1C1C]">
                                 {habit.fullTarget}
                               </div>
-                              <div>
-                                <span className="font-medium text-[#1D4ED8]">Lite:</span>{' '}
+                            </div>
+                            <div className="rounded-xl border border-[#DADDD8] bg-[#FAFAFF] px-3 py-2">
+                              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#1D4ED8]">
+                                <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" />
+                                Lite Target
+                              </div>
+                              <div className="mt-0.5 truncate text-xs font-medium text-[#1C1C1C]">
                                 {habit.liteTarget}
                               </div>
                             </div>
                           </div>
+                        </div>
 
-                          <div className="flex items-center gap-1">
+                        <div className="mt-3.5 space-y-3">
+                          {/* 7-day strip */}
+                          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#DADDD8]/70 bg-[#FAFAFF]/70 px-3 py-1.5">
+                            <span className="text-[10px] font-medium uppercase tracking-wider text-[#575754]">
+                              7-Day Rhythm
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              {last7Days.map((dayIso) => {
+                                const l = logByHabitAndDate.get(`${habit.id}:${dayIso}`)
+                                let dotClass = 'bg-[#DADDD8]'
+                                let label = 'Not logged'
+                                if (l?.level === 'full') {
+                                  dotClass = 'bg-[#15803D]'
+                                  label = 'Full'
+                                } else if (l?.level === 'lite') {
+                                  dotClass = 'bg-[#1D4ED8]'
+                                  label = 'Lite'
+                                } else if (l?.level === 'skip') {
+                                  dotClass = 'bg-[#B45309]'
+                                  label = 'Rest/Skip'
+                                }
+                                return (
+                                  <span
+                                    key={dayIso}
+                                    title={`${dayIso}: ${label}`}
+                                    className={`h-2.5 w-2.5 rounded-full transition-transform ${dotClass} ${
+                                      dayIso === selectedDate
+                                        ? 'scale-110 ring-2 ring-[#1C1C1C] ring-offset-1 ring-offset-[#FAFAFF]'
+                                        : ''
+                                    }`}
+                                  />
+                                )
+                              })}
+                            </div>
+                          </div>
+
+                          {/* 1-tap Full / Lite / Skip segmented buttons */}
+                          <div className="grid grid-cols-3 gap-2">
                             <button
                               type="button"
-                              onClick={() => openScheduleModal(habit)}
-                              title="Block in Schedule"
-                              className="rounded-md border border-[#DADDD8] bg-[#FAFAFF] p-1.5 text-[#575754] hover:text-[#1C1C1C]"
+                              onClick={() => void handleSetLog(habit, 'full')}
+                              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition cursor-pointer ${
+                                currentLog?.level === 'full'
+                                  ? 'border-[#15803D] bg-[#15803D] text-[#FAFAFF] shadow-xs'
+                                  : 'border-[#DADDD8] bg-[#FAFAFF] text-[#1C1C1C] hover:bg-[#ECEBE4]'
+                              }`}
                             >
-                              <ScheduleIcon size={13} />
+                              {currentLog?.level === 'full' && <CheckIcon size={12} />}
+                              Full
                             </button>
+
                             <button
                               type="button"
-                              onClick={() => openEditModal(habit)}
-                              title="Edit habit"
-                              className="rounded-md border border-[#DADDD8] bg-[#FAFAFF] p-1.5 text-[#575754] hover:text-[#1C1C1C]"
+                              onClick={() => void handleSetLog(habit, 'lite')}
+                              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition cursor-pointer ${
+                                currentLog?.level === 'lite'
+                                  ? 'border-[#1D4ED8] bg-[#1D4ED8] text-[#FAFAFF] shadow-xs'
+                                  : 'border-[#DADDD8] bg-[#FAFAFF] text-[#1C1C1C] hover:bg-[#ECEBE4]'
+                              }`}
                             >
-                              <EditIcon size={13} />
+                              {currentLog?.level === 'lite' && <CheckIcon size={12} />}
+                              Lite
                             </button>
+
                             <button
                               type="button"
-                              onClick={() => setHabitToDelete(habit)}
-                              title="Delete habit"
-                              className="rounded-md border border-[#DADDD8] bg-[#FAFAFF] p-1.5 text-[#575754] hover:text-[#BE123C]"
+                              onClick={() => void handleSetLog(habit, 'skip')}
+                              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition cursor-pointer ${
+                                currentLog?.level === 'skip'
+                                  ? 'border-[#B45309] bg-[#B45309] text-[#FAFAFF] shadow-xs'
+                                  : 'border-[#DADDD8] bg-[#FAFAFF] text-[#575754] hover:bg-[#ECEBE4] hover:text-[#1C1C1C]'
+                              }`}
                             >
-                              <TrashIcon size={13} />
+                              Rest / Skip
                             </button>
                           </div>
                         </div>
-
-                        {/* 7-day strip */}
-                        <div className="mt-3 flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5">
-                            {last7Days.map((dayIso) => {
-                              const l = logByHabitAndDate.get(`${habit.id}:${dayIso}`)
-                              let dotClass = 'bg-[#DADDD8]'
-                              let label = 'Not logged'
-                              if (l?.level === 'full') {
-                                dotClass = 'bg-[#15803D]'
-                                label = 'Full'
-                              } else if (l?.level === 'lite') {
-                                dotClass = 'bg-[#1D4ED8]'
-                                label = 'Lite'
-                              } else if (l?.level === 'skip') {
-                                dotClass = 'bg-[#B45309]'
-                                label = 'Rest/Skip'
-                              }
-                              return (
-                                <span
-                                  key={dayIso}
-                                  title={`${dayIso}: ${label}`}
-                                  className={`h-2.5 w-2.5 rounded-full ${dotClass} ${
-                                    dayIso === selectedDate
-                                      ? 'ring-2 ring-[#1C1C1C] ring-offset-1 ring-offset-[#EEF0F2]'
-                                      : ''
-                                  }`}
-                                />
-                              )
-                            })}
-                          </div>
-                          <span className="text-[10px] text-[#575754]">Last 7d</span>
-                        </div>
-
-                        {/* 1-tap Full / Lite / Skip buttons */}
-                        <div className="mt-3 grid grid-cols-3 gap-2">
-                          <button
-                            type="button"
-                            onClick={() => void handleSetLog(habit, 'full')}
-                            className={`inline-flex items-center justify-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
-                              currentLog?.level === 'full'
-                                ? 'border-[#15803D] bg-[#15803D] text-[#FAFAFF]'
-                                : 'border-[#DADDD8] bg-[#FAFAFF] text-[#1C1C1C] hover:bg-[#ECEBE4]'
-                            }`}
-                          >
-                            {currentLog?.level === 'full' && <CheckIcon size={12} />}
-                            Full
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => void handleSetLog(habit, 'lite')}
-                            className={`inline-flex items-center justify-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
-                              currentLog?.level === 'lite'
-                                ? 'border-[#1D4ED8] bg-[#1D4ED8] text-[#FAFAFF]'
-                                : 'border-[#DADDD8] bg-[#FAFAFF] text-[#1C1C1C] hover:bg-[#ECEBE4]'
-                            }`}
-                          >
-                            {currentLog?.level === 'lite' && <CheckIcon size={12} />}
-                            Lite
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => void handleSetLog(habit, 'skip')}
-                            className={`inline-flex items-center justify-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
-                              currentLog?.level === 'skip'
-                                ? 'border-[#B45309] bg-[#B45309] text-[#FAFAFF]'
-                                : 'border-[#DADDD8] bg-[#FAFAFF] text-[#575754] hover:bg-[#ECEBE4] hover:text-[#1C1C1C]'
-                            }`}
-                          >
-                            Rest / Skip
-                          </button>
-                        </div>
-                      </div>
+                      </article>
                     )
                   })}
                 </div>
@@ -729,217 +780,201 @@ export function HabitsView() {
       </button>
 
       {/* Add / Edit Modal */}
-      <Dialog.Root open={modalOpen} onOpenChange={setModalOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[1px]" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[#DADDD8] bg-[#FAFAFF] p-5 shadow-xl">
-            <div className="flex items-center justify-between">
-              <Dialog.Title className="text-base font-semibold text-[#1C1C1C]">
-                {editingHabit ? 'Edit Habit' : 'New Habit'}
-              </Dialog.Title>
-              <Dialog.Close asChild>
-                <button
-                  type="button"
-                  className="rounded-lg p-1 text-[#575754] hover:bg-[#EEF0F2] hover:text-[#1C1C1C]"
-                  aria-label="Close"
-                >
-                  <CloseIcon size={16} />
-                </button>
-              </Dialog.Close>
+      <Dialog
+        open={modalOpen}
+        onOpenChange={setModalOpen}
+        title={editingHabit ? 'Edit Habit' : 'New Habit'}
+        description="Set a Full target for strong days and a Lite fallback to protect your streak."
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={(e) => void handleSaveHabit(e)} className="space-y-4">
+          <div>
+            <label
+              htmlFor="habit-title-input"
+              className="block text-xs font-medium text-[#1C1C1C]"
+            >
+              Habit Name
+            </label>
+            <input
+              id="habit-title-input"
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g. Workout, Reading, Deep Focus"
+              className="mt-1.5 h-10 w-full rounded-[8px] border border-[#DADDD8] bg-[#EEF0F2] px-3 text-sm text-[#1C1C1C] transition focus:border-[#1C1C1C] focus:bg-[#FAFAFF] focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-[#DADDD8] bg-[#EEF0F2]/60 p-3">
+              <label
+                htmlFor="habit-full-target"
+                className="flex items-center gap-1.5 text-xs font-semibold text-[#15803D]"
+              >
+                <span className="h-2 w-2 rounded-full bg-[#15803D]" />
+                Full Target
+              </label>
+              <p className="mt-0.5 text-[11px] text-[#575754]">Strong day goal</p>
+              <input
+                id="habit-full-target"
+                type="text"
+                value={fullTarget}
+                onChange={(e) => setFullTarget(e.target.value)}
+                placeholder="e.g. 30 min gym"
+                className="mt-2 h-9 w-full rounded-[8px] border border-[#DADDD8] bg-[#FAFAFF] px-3 text-sm text-[#1C1C1C] transition focus:border-[#15803D] focus:outline-none"
+              />
             </div>
 
-            <form onSubmit={(e) => void handleSaveHabit(e)} className="mt-4 space-y-3.5">
-              <div>
-                <label className="block text-xs font-medium text-[#1C1C1C]">
-                  Habit Name
-                </label>
-                <input
-                  type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Workout, Reading, Coding"
-                  className="mt-1 w-full rounded-lg border border-[#DADDD8] bg-[#EEF0F2] px-3 py-2 text-sm text-[#1C1C1C] focus:border-[#1C1C1C] focus:outline-none"
-                />
-              </div>
+            <div className="rounded-xl border border-[#DADDD8] bg-[#EEF0F2]/60 p-3">
+              <label
+                htmlFor="habit-lite-target"
+                className="flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8]"
+              >
+                <span className="h-2 w-2 rounded-full bg-[#1D4ED8]" />
+                Lite Target
+              </label>
+              <p className="mt-0.5 text-[11px] text-[#575754]">Keep-alive minimum</p>
+              <input
+                id="habit-lite-target"
+                type="text"
+                value={liteTarget}
+                onChange={(e) => setLiteTarget(e.target.value)}
+                placeholder="e.g. 5 min stretch"
+                className="mt-2 h-9 w-full rounded-[8px] border border-[#DADDD8] bg-[#FAFAFF] px-3 text-sm text-[#1C1C1C] transition focus:border-[#1D4ED8] focus:outline-none"
+              />
+            </div>
+          </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-medium text-[#15803D]">
-                    Full Target (Strong day)
-                  </label>
-                  <input
-                    type="text"
-                    value={fullTarget}
-                    onChange={(e) => setFullTarget(e.target.value)}
-                    placeholder="e.g. 30 min gym"
-                    className="mt-1 w-full rounded-lg border border-[#DADDD8] bg-[#EEF0F2] px-3 py-2 text-sm text-[#1C1C1C] focus:border-[#1C1C1C] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[#1D4ED8]">
-                    Lite Target (Keep alive)
-                  </label>
-                  <input
-                    type="text"
-                    value={liteTarget}
-                    onChange={(e) => setLiteTarget(e.target.value)}
-                    placeholder="e.g. 5 min stretch"
-                    className="mt-1 w-full rounded-lg border border-[#DADDD8] bg-[#EEF0F2] px-3 py-2 text-sm text-[#1C1C1C] focus:border-[#1C1C1C] focus:outline-none"
-                  />
-                </div>
-              </div>
+          <div>
+            <label
+              htmlFor="habit-time-of-day"
+              className="block text-xs font-medium text-[#1C1C1C] mb-1.5"
+            >
+              Time of Day
+            </label>
+            <Select
+              id="habit-time-of-day"
+              searchable={false}
+              ariaLabel="Time of Day"
+              value={timeOfDay}
+              onChange={(val) => setTimeOfDay(val as HabitTimeOfDay)}
+              options={TIME_OF_DAY_OPTIONS}
+            />
+          </div>
 
-              <div>
-                <label className="block text-xs font-medium text-[#1C1C1C]">
-                  Time of Day
-                </label>
-                <div className="mt-1.5 grid grid-cols-4 gap-1.5">
-                  {TIME_BUCKETS.map((b) => (
-                    <button
-                      key={b.id}
-                      type="button"
-                      onClick={() => setTimeOfDay(b.id)}
-                      className={`rounded-lg border px-2 py-1.5 text-xs font-medium ${
-                        timeOfDay === b.id
-                          ? 'border-[#1C1C1C] bg-[#1C1C1C] text-[#FAFAFF]'
-                          : 'border-[#DADDD8] bg-[#EEF0F2] text-[#575754] hover:text-[#1C1C1C]'
-                      }`}
-                    >
-                      {b.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+          {formError && (
+            <p className="rounded-lg border border-[#BE123C]/25 bg-[#BE123C]/10 px-3 py-2 text-xs font-medium text-[#BE123C]">
+              {formError}
+            </p>
+          )}
 
-              {formError && (
-                <p className="text-xs font-medium text-[#BE123C]">{formError}</p>
-              )}
-
-              <div className="flex justify-end gap-2 pt-2">
-                <Dialog.Close asChild>
-                  <button
-                    type="button"
-                    className="rounded-lg border border-[#DADDD8] bg-[#EEF0F2] px-3.5 py-2 text-xs font-medium text-[#1C1C1C]"
-                  >
-                    Cancel
-                  </button>
-                </Dialog.Close>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-[#1C1C1C] px-4 py-2 text-xs font-medium text-[#FAFAFF] hover:opacity-90"
-                >
-                  {editingHabit ? 'Save Changes' : 'Create Habit'}
-                </button>
-              </div>
-            </form>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+          <div className="flex justify-end gap-2 border-t border-[#DADDD8] pt-4">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" size="sm">
+              {editingHabit ? 'Save Changes' : 'Create Habit'}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
 
       {/* Block in Schedule Slot Modal */}
-      <Dialog.Root
+      <Dialog
         open={Boolean(scheduleHabit)}
         onOpenChange={(open) => {
           if (!open) setScheduleHabit(null)
         }}
+        title="Block in Schedule"
+        description="Reserve a dedicated time-block on your schedule for this habit."
+        maxWidthClass="max-w-sm"
       >
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[1px]" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[#DADDD8] bg-[#FAFAFF] p-5 shadow-xl">
-            <div className="flex items-center justify-between">
-              <Dialog.Title className="text-base font-semibold text-[#1C1C1C]">
-                Block in Schedule
-              </Dialog.Title>
-              <Dialog.Close asChild>
-                <button
-                  type="button"
-                  className="rounded-lg p-1 text-[#575754] hover:bg-[#EEF0F2] hover:text-[#1C1C1C]"
-                  aria-label="Close"
-                >
-                  <CloseIcon size={16} />
-                </button>
-              </Dialog.Close>
+        {scheduleHabit && (
+          <form
+            onSubmit={(e) => void handleConfirmScheduleBlock(e)}
+            className="space-y-4"
+          >
+            <div className="rounded-xl border border-[#DADDD8] bg-[#EEF0F2] px-3.5 py-2.5">
+              <div className="text-sm font-semibold text-[#1C1C1C]">
+                {scheduleHabit.title}
+              </div>
+              <div className="mt-0.5 text-xs text-[#575754]">
+                Full: {scheduleHabit.fullTarget} · Lite: {scheduleHabit.liteTarget}
+              </div>
             </div>
 
-            {scheduleHabit && (
-              <form
-                onSubmit={(e) => void handleConfirmScheduleBlock(e)}
-                className="mt-4 space-y-3.5"
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="habit-schedule-date"
+                  className="block text-xs font-medium text-[#1C1C1C] mb-1.5"
+                >
+                  Date
+                </label>
+                <DatePicker
+                  id="habit-schedule-date"
+                  value={scheduleDate}
+                  onChange={(iso) => {
+                    if (iso) setScheduleDate(iso)
+                  }}
+                  ariaLabel="Schedule date"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="habit-schedule-time"
+                  className="block text-xs font-medium text-[#1C1C1C] mb-1.5"
+                >
+                  Start Time
+                </label>
+                <TimePicker
+                  id="habit-schedule-time"
+                  value={scheduleStartTime}
+                  onChange={setScheduleStartTime}
+                  ariaLabel="Schedule start time"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="habit-schedule-duration"
+                className="block text-xs font-medium text-[#1C1C1C] mb-1.5"
               >
-                <div className="rounded-lg border border-[#DADDD8] bg-[#EEF0F2] px-3 py-2 text-xs">
-                  <div className="font-semibold text-[#1C1C1C]">
-                    {scheduleHabit.title}
-                  </div>
-                  <div className="text-[#575754]">
-                    {selectedDateLabel} · {scheduleHabit.fullTarget}
-                  </div>
-                </div>
+                Duration
+              </label>
+              <Select
+                id="habit-schedule-duration"
+                searchable={false}
+                ariaLabel="Schedule duration"
+                value={String(scheduleDuration)}
+                onChange={(val) => setScheduleDuration(Number(val))}
+                options={DURATION_OPTIONS}
+              />
+            </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-[#1C1C1C]">
-                    Start Time
-                  </label>
-                  <input
-                    type="time"
-                    value={scheduleStartTime}
-                    onChange={(e) => setScheduleStartTime(e.target.value)}
-                    required
-                    className="mt-1 w-full rounded-lg border border-[#DADDD8] bg-[#EEF0F2] px-3 py-2 text-sm text-[#1C1C1C] focus:border-[#1C1C1C] focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-[#1C1C1C]">
-                    Duration (minutes)
-                  </label>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {SCHEDULE_DURATIONS.map((mins) => (
-                      <button
-                        key={mins}
-                        type="button"
-                        onClick={() => setScheduleDuration(mins)}
-                        className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${
-                          scheduleDuration === mins
-                            ? 'border-[#1C1C1C] bg-[#1C1C1C] text-[#FAFAFF]'
-                            : 'border-[#DADDD8] bg-[#EEF0F2] text-[#575754] hover:text-[#1C1C1C]'
-                        }`}
-                      >
-                        {mins}m
-                      </button>
-                    ))}
-                  </div>
-                  <input
-                    type="number"
-                    min={5}
-                    max={480}
-                    step={5}
-                    value={scheduleDuration}
-                    onChange={(e) => setScheduleDuration(Number(e.target.value))}
-                    className="mt-2 w-full rounded-lg border border-[#DADDD8] bg-[#EEF0F2] px-3 py-2 text-sm text-[#1C1C1C] focus:border-[#1C1C1C] focus:outline-none"
-                  />
-                </div>
-
-                <div className="flex justify-end gap-2 pt-2">
-                  <Dialog.Close asChild>
-                    <button
-                      type="button"
-                      className="rounded-lg border border-[#DADDD8] bg-[#EEF0F2] px-3.5 py-2 text-xs font-medium text-[#1C1C1C]"
-                    >
-                      Cancel
-                    </button>
-                  </Dialog.Close>
-                  <button
-                    type="submit"
-                    className="rounded-lg bg-[#1C1C1C] px-4 py-2 text-xs font-medium text-[#FAFAFF] hover:opacity-90"
-                  >
-                    Add to Schedule
-                  </button>
-                </div>
-              </form>
-            )}
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+            <div className="flex justify-end gap-2 border-t border-[#DADDD8] pt-4">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setScheduleHabit(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" size="sm">
+                Add to Schedule
+              </Button>
+            </div>
+          </form>
+        )}
+      </Dialog>
 
       <ConfirmDeleteDialog
         open={Boolean(habitToDelete)}

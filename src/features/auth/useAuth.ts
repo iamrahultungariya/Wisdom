@@ -165,6 +165,7 @@ export function useAuth() {
       },
     )
 
+    let lastFocusSync = 0
     const handleOnline = () => {
       void syncWithSupabase()
     }
@@ -174,12 +175,21 @@ export function useAuth() {
     }
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
+        lastFocusSync = Date.now()
+        void syncWithSupabase()
+      }
+    }
+    const handleFocus = () => {
+      const now = Date.now()
+      if (now - lastFocusSync > 5000) {
+        lastFocusSync = now
         void syncWithSupabase()
       }
     }
 
     window.addEventListener('online', handleOnline)
     window.addEventListener('offline', handleOffline)
+    window.addEventListener('focus', handleFocus)
     document.addEventListener('visibilitychange', handleVisibility)
 
     return () => {
@@ -187,6 +197,7 @@ export function useAuth() {
       authSub.subscription.unsubscribe()
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('offline', handleOffline)
+      window.removeEventListener('focus', handleFocus)
       document.removeEventListener('visibilitychange', handleVisibility)
     }
   }, [])

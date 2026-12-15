@@ -12,6 +12,8 @@ import {
   ScheduleIcon,
   VisionIcon,
 } from '../../components/icons/Icons'
+import { Button } from '../../components/ui/Button'
+import { Select } from '../../components/ui/Select'
 import { db } from '../../db/dexie'
 import { formatPaise } from '../../lib/money'
 import { useAppStore } from '../../store/useAppStore'
@@ -216,62 +218,64 @@ export function HomeView({ user }: HomeViewProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => setActiveModule('vision')}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#DADDD8] bg-[#EEF0F2] px-3 py-1.5 text-xs font-medium text-[#1C1C1C] hover:bg-[#ECEBE4]"
           >
-            <VisionIcon size={13} />
+            <VisionIcon size={14} />
             Vision ({visionBoards.length})
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => setActiveModule('manifest')}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#DADDD8] bg-[#EEF0F2] px-3 py-1.5 text-xs font-medium text-[#1C1C1C] hover:bg-[#ECEBE4]"
           >
-            <ManifestIcon size={13} />
+            <ManifestIcon size={14} />
             Manifest ({manifestToday})
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
             onClick={() => setActiveModule('money')}
-            className="rounded-lg bg-[#1C1C1C] px-3 py-1.5 text-xs font-medium text-[#FAFAFF] hover:opacity-90"
           >
             + Log Money
-          </button>
+          </Button>
         </div>
       </div>
 
       {/* Quote + Hinglish Meaning Card */}
-      <section className="surface-specular relative overflow-hidden rounded-2xl border border-[#DADDD8] bg-[#ECEBE4] p-5 sm:p-6">
+      <section className="surface-specular relative rounded-2xl border border-[#DADDD8] bg-[#ECEBE4] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <label
               htmlFor="quote-category-select"
               className="text-[11px] font-semibold uppercase tracking-wider text-[#575754]"
             >
               Quote Topic
             </label>
-            <select
+            <Select
               id="quote-category-select"
+              size="sm"
+              searchable={false}
+              ariaLabel="Quote Topic"
               value={quoteCategory}
-              onChange={(e) =>
-                handleSelectCategory(e.target.value as 'all' | QuoteCategory)
+              onChange={(val) =>
+                handleSelectCategory(val as 'all' | QuoteCategory)
               }
-              className="rounded-lg border border-[#DADDD8] bg-[#FAFAFF] px-3 py-1.5 text-xs font-medium text-[#1C1C1C] transition focus:border-[#1C1C1C] focus:outline-none"
-            >
-              {QUOTE_CATEGORIES.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.label}
-                </option>
-              ))}
-            </select>
+              options={QUOTE_CATEGORIES.map((cat) => ({
+                value: cat.id,
+                label: cat.label,
+              }))}
+              className="w-40"
+            />
           </div>
 
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={handleRefreshQuote}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#DADDD8] bg-[#FAFAFF] px-3 py-1.5 text-xs font-medium text-[#1C1C1C] shadow-xs transition hover:bg-[#EEF0F2] active:scale-[0.98]"
+            className="bg-[#FAFAFF] active:scale-[0.98]"
           >
             <RefreshIcon
               size={13}
@@ -282,7 +286,7 @@ export function HomeView({ user }: HomeViewProps) {
               }
             />
             New Quote
-          </button>
+          </Button>
         </div>
 
         <div className="mt-5">
