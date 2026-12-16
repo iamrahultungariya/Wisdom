@@ -29,6 +29,11 @@ const HabitsView = lazy(() =>
 const MoneyView = lazy(() =>
   import('./features/money/MoneyView').then((m) => ({ default: m.MoneyView })),
 )
+const MarketView = lazy(() =>
+  import('./features/market/MarketView').then((m) => ({
+    default: m.MarketView,
+  })),
+)
 const PostsView = lazy(() =>
   import('./features/posts/PostsView').then((m) => ({ default: m.PostsView })),
 )
@@ -136,6 +141,8 @@ const ActiveWorkspace = memo(function ActiveWorkspace({
       )
     case 'money':
       return <MoneyView />
+    case 'market':
+      return <MarketView />
     case 'bhakti':
       return <BhaktiView />
     case 'profile':

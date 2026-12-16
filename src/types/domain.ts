@@ -9,6 +9,7 @@ export type AppModule =
   | 'youtube'
   | 'watch_later'
   | 'money'
+  | 'market'
   | 'bhakti'
   | 'profile'
 

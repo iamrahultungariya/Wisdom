@@ -461,3 +461,12 @@ export function HomeIcon({ size = 18, ...props }: IconProps) {
     </svg>
   )
 }
+
+export function MarketIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...createIconProps(size, props)}>
+      <path d="M3 17l5.5-5.5 4 4L21 7" />
+      <path d="M16 7h5v5" />
+    </svg>
+  )
+}

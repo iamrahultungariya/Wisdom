@@ -15,6 +15,7 @@ import {
   HabitsIcon,
   HomeIcon,
   ManifestIcon,
+  MarketIcon,
   MoneyIcon,
   MoonIcon,
   MoreHorizontalIcon,
@@ -46,6 +47,7 @@ const NAV_ITEMS: Array<{
   { id: 'schedule', label: 'Schedule', Icon: ScheduleIcon },
   { id: 'habits', label: 'Habits', Icon: HabitsIcon },
   { id: 'money', label: 'Money', Icon: MoneyIcon },
+  { id: 'market', label: 'Market', Icon: MarketIcon, group: 'Planning & Mind' },
   { id: 'vision', label: 'Vision', Icon: VisionIcon, group: 'Planning & Mind' },
   { id: 'manifest', label: 'Manifest', Icon: ManifestIcon, group: 'Planning & Mind' },
   { id: 'calendar', label: 'Calendar', Icon: CalendarIcon, group: 'Planning & Mind' },
@@ -74,6 +76,7 @@ const MOBILE_MORE_NAV: Array<{
   Icon: typeof ScheduleIcon
 }> = [
   { id: 'habits', label: 'Habits', Icon: HabitsIcon },
+  { id: 'market', label: 'Market', Icon: MarketIcon },
   { id: 'vision', label: 'Vision', Icon: VisionIcon },
   { id: 'manifest', label: 'Manifest', Icon: ManifestIcon },
   { id: 'calendar', label: 'Calendar', Icon: CalendarIcon },

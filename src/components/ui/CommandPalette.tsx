@@ -9,6 +9,7 @@ import {
   HabitsIcon,
   HomeIcon,
   ManifestIcon,
+  MarketIcon,
   MoneyIcon,
   PlayIcon,
   PostsIcon,
@@ -103,6 +104,12 @@ const MODULE_COMMANDS: Array<{
     label: 'Money',
     subtitle: 'Manual ledger & balances',
     Icon: MoneyIcon,
+  },
+  {
+    module: 'market',
+    label: 'Market',
+    subtitle: 'Shree25 & Kuberji11 live indices & charts',
+    Icon: MarketIcon,
   },
   {
     module: 'bhakti',
