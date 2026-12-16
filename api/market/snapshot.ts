@@ -1,12 +1,19 @@
-import { createClient } from '@supabase/supabase-js'
-import { createHash, timingSafeEqual } from 'node:crypto'
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { ServerResponse } from 'node:http'
 import { z } from 'zod'
+import {
+  getSupabaseAdmin,
+  readJsonBody,
+  sendJson,
+  setCorsHeaders,
+  verifyMarketApiKey,
+  type ApiRequest,
+} from './_shared.js'
 
 const stockSchema = z.object({
   symbol: z.string().trim().min(1).max(32),
   name: z.string().trim().min(1).max(120),
   price: z.number().finite().nonnegative(),
+  open: z.number().finite().nonnegative().optional(),
   day_change_pct: z.number().finite(),
   volume: z.number().finite().nonnegative().default(0),
 })
@@ -15,6 +22,9 @@ const indexSchema = z.object({
   id: z.string().trim().min(1).max(64),
   name: z.string().trim().min(1).max(80).optional(),
   value: z.number().finite().nonnegative(),
+  open: z.number().finite().nonnegative().optional(),
+  open_value: z.number().finite().nonnegative().optional(),
+  normalized_value: z.number().finite().nonnegative().optional(),
   day_change_pct: z.number().finite(),
   total_volume: z.number().finite().nonnegative().default(0),
   stocks: z.array(stockSchema).default([]),
@@ -23,63 +33,22 @@ const indexSchema = z.object({
   news_flag: z.string().trim().max(280).nullable().optional(),
 })
 
+const niftySchema = z.object({
+  value: z.number().finite().nonnegative(),
+  normalized: z.number().finite().nonnegative(),
+  day_change_pct: z.number().finite(),
+})
+
 const snapshotPayloadSchema = z.object({
   updated_at: z.string().datetime({ offset: true }),
   source: z.string().trim().min(1).max(32).default('delayed'),
+  nifty: niftySchema.optional(),
   indices: z.array(indexSchema).min(1).max(20),
 })
 
 const DEFAULT_INDEX_NAMES: Record<string, string> = {
   shree25: 'Shree25',
   kuberji11: 'Kuberji11',
-}
-
-type ApiRequest = IncomingMessage & { body?: unknown }
-
-function setCorsHeaders(res: ServerResponse) {
-  res.setHeader('Access-Control-Allow-Origin', '*')
-  res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, OPTIONS')
-  res.setHeader(
-    'Access-Control-Allow-Headers',
-    'Content-Type, X-API-Key, Authorization',
-  )
-}
-
-function sendJson(res: ServerResponse, status: number, body: unknown) {
-  setCorsHeaders(res)
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json; charset=utf-8')
-  res.end(JSON.stringify(body))
-}
-
-function safeCompareSecret(provided: string, expected: string): boolean {
-  const providedDigest = createHash('sha256').update(provided).digest()
-  const expectedDigest = createHash('sha256').update(expected).digest()
-  return timingSafeEqual(providedDigest, expectedDigest)
-}
-
-function extractApiKey(req: ApiRequest): string {
-  const headerVal = req.headers['x-api-key']
-  if (typeof headerVal === 'string') return headerVal.trim()
-  if (Array.isArray(headerVal) && headerVal[0]) return headerVal[0].trim()
-  return ''
-}
-
-async function readJsonBody(req: ApiRequest): Promise<unknown> {
-  if (req.body !== undefined && req.body !== null) {
-    if (typeof req.body === 'string') {
-      return JSON.parse(req.body)
-    }
-    return req.body
-  }
-
-  const chunks: Buffer[] = []
-  for await (const chunk of req) {
-    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk)
-  }
-  const raw = Buffer.concat(chunks).toString('utf8').trim()
-  if (!raw) return null
-  return JSON.parse(raw)
 }
 
 function formatIndexName(id: string, explicitName?: string): string {
@@ -97,23 +66,15 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
     return
   }
 
-  const supabaseUrl =
-    process.env.SUPABASE_URL?.trim() ||
-    process.env.VITE_SUPABASE_URL?.trim() ||
-    ''
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || ''
-
   if (req.method === 'GET') {
-    if (!supabaseUrl || !serviceRoleKey) {
-      sendJson(res, 500, { error: 'Supabase server credentials not configured' })
-      return
-    }
-    const supabase = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { persistSession: false },
-    })
+    const supabase = getSupabaseAdmin(res)
+    if (!supabase) return
+
     const { data, error } = await supabase
       .from('market_snapshots')
-      .select('id, name, value, day_change_pct, total_volume, source, updated_at, stocks, top_gainer, top_loser, news_flag, received_at')
+      .select(
+        'id, name, value, open_value, normalized_value, day_change_pct, total_volume, source, updated_at, stocks, top_gainer, top_loser, news_flag, nifty_value, nifty_normalized, nifty_day_change_pct, received_at',
+      )
       .order('id', { ascending: true })
 
     if (error) {
@@ -129,24 +90,10 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
     return
   }
 
-  const expectedKey = process.env.MARKET_API_KEY?.trim() || ''
-  if (!expectedKey) {
-    sendJson(res, 500, { error: 'MARKET_API_KEY is not configured on server' })
-    return
-  }
+  if (!verifyMarketApiKey(req, res)) return
 
-  const providedKey = extractApiKey(req)
-  if (!providedKey || !safeCompareSecret(providedKey, expectedKey)) {
-    sendJson(res, 401, { error: 'Unauthorized: invalid or missing X-API-Key' })
-    return
-  }
-
-  if (!supabaseUrl || !serviceRoleKey) {
-    sendJson(res, 500, {
-      error: 'SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not configured',
-    })
-    return
-  }
+  const supabase = getSupabaseAdmin(res)
+  if (!supabase) return
 
   let rawBody: unknown
   try {
@@ -183,10 +130,15 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
           ? sortedByChange[sortedByChange.length - 1]
           : null
 
+    const explicitOpen = idx.open_value ?? idx.open ?? null
+    const normalizedVal = idx.normalized_value ?? idx.value
+
     return {
       id: idx.id.toLowerCase(),
       name: formatIndexName(idx.id, idx.name),
       value: idx.value,
+      open_value: explicitOpen,
+      normalized_value: normalizedVal,
       day_change_pct: idx.day_change_pct,
       total_volume: Math.round(idx.total_volume),
       source: payload.source,
@@ -195,6 +147,9 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
       top_gainer: derivedTopGainer,
       top_loser: derivedTopLoser,
       news_flag: idx.news_flag ?? null,
+      nifty_value: payload.nifty?.value ?? null,
+      nifty_normalized: payload.nifty?.normalized ?? null,
+      nifty_day_change_pct: payload.nifty?.day_change_pct ?? null,
       received_at: nowIso,
     }
   })
@@ -202,15 +157,15 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
   const historyRows = payload.indices.map((idx) => ({
     index_id: idx.id.toLowerCase(),
     value: idx.value,
+    normalized_value: idx.normalized_value ?? idx.value,
     day_change_pct: idx.day_change_pct,
     total_volume: Math.round(idx.total_volume),
     source: payload.source,
+    nifty_value: payload.nifty?.value ?? null,
+    nifty_normalized: payload.nifty?.normalized ?? null,
+    nifty_day_change_pct: payload.nifty?.day_change_pct ?? null,
     recorded_at: payload.updated_at,
   }))
-
-  const supabase = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { persistSession: false },
-  })
 
   const { error: snapshotError } = await supabase
     .from('market_snapshots')
