@@ -16,8 +16,6 @@ import {
   ScheduleIcon,
   SearchIcon,
   UserIcon,
-  VisionIcon,
-  YouTubeIcon,
 } from '../icons/Icons'
 import { db } from '../../db/dexie'
 import { formatPaise } from '../../lib/money'
@@ -26,7 +24,7 @@ import type { AppModule } from '../../types/domain'
 
 interface CommandItem {
   id: string
-  group: 'Navigate' | 'Watch Later' | 'Schedule' | 'YouTube Scripts' | 'Money'
+  group: 'Navigate' | 'Watch Later' | 'Schedule' | 'Money'
   label: string
   subtitle?: string
   keywords?: string
@@ -48,14 +46,8 @@ const MODULE_COMMANDS: Array<{
   {
     module: 'home',
     label: 'Home',
-    subtitle: 'Today hub, quotes, vision spotlight & quick actions',
+    subtitle: 'Today hub, quotes & quick actions',
     Icon: HomeIcon,
-  },
-  {
-    module: 'vision',
-    label: 'Vision Studio',
-    subtitle: 'Infinite vision canvas, timeline & achievements',
-    Icon: VisionIcon,
   },
   {
     module: 'manifest',
@@ -86,12 +78,6 @@ const MODULE_COMMANDS: Array<{
     label: 'Watch Later',
     subtitle: 'Saved videos, playlists & notes',
     Icon: BookmarkIcon,
-  },
-  {
-    module: 'youtube',
-    label: 'YouTube',
-    subtitle: 'Scripts, timestamps & production pipeline',
-    Icon: YouTubeIcon,
   },
   {
     module: 'posts',
@@ -174,11 +160,6 @@ function CommandPaletteBody({
     [],
     [],
   )
-  const youtubeScripts = useLiveQuery(
-    () => db.youtubeScripts.orderBy('updatedAt').reverse().limit(25).toArray(),
-    [],
-    [],
-  )
   const transactions = useLiveQuery(
     () => db.transactions.orderBy('createdAt').reverse().limit(25).toArray(),
     [],
@@ -234,21 +215,6 @@ function CommandPaletteBody({
       })
     }
 
-    for (const script of youtubeScripts) {
-      list.push({
-        id: `yt-${script.id}`,
-        group: 'YouTube Scripts',
-        label: script.title,
-        subtitle: script.status,
-        keywords: script.description,
-        Icon: YouTubeIcon,
-        onSelect: () => {
-          setActiveModule('youtube')
-          onOpenChange(false)
-        },
-      })
-    }
-
     for (const tx of transactions) {
       list.push({
         id: `tx-${tx.id}`,
@@ -273,7 +239,6 @@ function CommandPaletteBody({
     setSelectedDate,
     transactions,
     watchLaterItems,
-    youtubeScripts,
   ])
 
   const filtered = useMemo(() => {

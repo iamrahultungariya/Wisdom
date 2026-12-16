@@ -52,19 +52,9 @@ const WatchLaterView = lazy(() =>
     default: m.WatchLaterView,
   })),
 )
-const YouTubeView = lazy(() =>
-  import('./features/youtube/YouTubeView').then((m) => ({
-    default: m.YouTubeView,
-  })),
-)
 const HomeView = lazy(() =>
   import('./features/home/HomeView').then((m) => ({
     default: m.HomeView,
-  })),
-)
-const VisionView = lazy(() =>
-  import('./features/vision/VisionView').then((m) => ({
-    default: m.VisionView,
   })),
 )
 const ManifestView = lazy(() =>
@@ -117,8 +107,6 @@ const ActiveWorkspace = memo(function ActiveWorkspace({
   switch (activeModule) {
     case 'home':
       return <HomeView user={user} />
-    case 'vision':
-      return <VisionView />
     case 'manifest':
       return <ManifestView />
     case 'schedule':
@@ -129,8 +117,6 @@ const ActiveWorkspace = memo(function ActiveWorkspace({
       return <CalendarView />
     case 'posts':
       return <PostsView />
-    case 'youtube':
-      return <YouTubeView />
     case 'watch_later':
       return (
         <WatchLaterView

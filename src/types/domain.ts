@@ -1,12 +1,10 @@
 export type AppModule =
   | 'home'
-  | 'vision'
   | 'manifest'
   | 'schedule'
   | 'habits'
   | 'calendar'
   | 'posts'
-  | 'youtube'
   | 'watch_later'
   | 'money'
   | 'market'
@@ -18,7 +16,6 @@ export type EntryKind =
   | 'schedule'
   | 'plan'
   | 'post'
-  | 'youtube'
   | 'watch_later'
 
 export type TransactionType = 'credit' | 'debit'
@@ -133,35 +130,6 @@ export interface PostItem {
   updatedAt: number
 }
 
-export type YouTubeScriptStatus =
-  | 'idea'
-  | 'scripting'
-  | 'filming'
-  | 'editing'
-  | 'scheduled'
-  | 'published'
-
-export interface YouTubeTimestamp {
-  id: string
-  /** Format MM:SS or HH:MM:SS, e.g. "00:00" */
-  time: string
-  label: string
-}
-
-export interface YouTubeScript {
-  id: string
-  title: string
-  description: string
-  script: string
-  timestamps: YouTubeTimestamp[]
-  status: YouTubeScriptStatus
-  /** ISO date string YYYY-MM-DD */
-  scheduledDate?: string
-  /** Optional linked YouTube SocialAccount */
-  socialAccountId?: string
-  createdAt: number
-  updatedAt: number
-}
 
 export type WatchLaterPlatform = 'youtube' | 'instagram' | 'x' | 'pinterest'
 
@@ -209,97 +177,10 @@ export interface MediaBlobRecord {
   createdAt: number
 }
 
-export interface VisionViewport {
-  x: number
-  y: number
-  zoom: number
-}
-
-export interface VisionBoard {
-  id: string
-  title: string
-  category: string
-  coverColor: string
-  viewport: VisionViewport
-  createdAt: number
-  updatedAt: number
-}
-
 export interface MoneyCategoryRecord {
   id: string
   name: string
   icon: string
-  createdAt: number
-  updatedAt: number
-}
-
-export type VisionNodeType =
-  | 'sticky'
-  | 'richtext'
-  | 'image'
-  | 'audio'
-  | 'voicenote'
-  | 'goal'
-  | 'frame'
-  | 'link'
-  | 'drawing'
-
-export type VisionTimelineStage =
-  | 'someday'
-  | 'this_year'
-  | 'next_90_days'
-  | 'working_on'
-  | 'achieved'
-
-export interface VisionGoalMilestone {
-  id: string
-  title: string
-  done: boolean
-}
-
-export interface VisionDrawingStroke {
-  points: Array<{ x: number; y: number }>
-  color: string
-  strokeWidth: number
-}
-
-export interface VisionNodeData {
-  title?: string
-  text?: string
-  color?: string
-  /** MediaBlobRecord id for image, audio, or voicenote */
-  assetId?: string
-  fileName?: string
-  durationMs?: number
-  /** Image crop normalized 0..1 */
-  crop?: { x: number; y: number; w: number; h: number }
-  /** Goal card fields */
-  targetDate?: string
-  milestones?: VisionGoalMilestone[]
-  progress?: number
-  /** Link card fields */
-  url?: string
-  description?: string
-  /** Drawing strokes */
-  strokes?: VisionDrawingStroke[]
-}
-
-export interface VisionNode {
-  id: string
-  boardId: string
-  type: VisionNodeType
-  x: number
-  y: number
-  width: number
-  height: number
-  zIndex: number
-  locked: boolean
-  frameId?: string
-  timelineStage: VisionTimelineStage
-  achievedAt?: number
-  linkedHabitIds: string[]
-  data: VisionNodeData
-  archivedAt?: number
   createdAt: number
   updatedAt: number
 }
@@ -317,16 +198,6 @@ export interface Habit {
   archived?: boolean
   createdAt: number
   updatedAt: number
-}
-
-export interface VisionEdge {
-  id: string
-  boardId: string
-  fromNodeId: string
-  toNodeId: string
-  label?: string
-  style: 'solid' | 'dashed'
-  createdAt: number
 }
 
 // ---------------------------------------------------------------------------
@@ -359,7 +230,6 @@ export interface ManifestEntry {
   prompts: ManifestPromptAnswer[]
   body: string
   wordCount: number
-  linkedVisionNodeId?: string
   /** Epoch ms when a Future Self Letter unlocks */
   unlockAt?: number
   isLockedLetter?: boolean

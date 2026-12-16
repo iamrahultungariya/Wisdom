@@ -426,16 +426,6 @@ export function BhaktiIcon({ size = 16, ...props }: IconProps) {
   )
 }
 
-export function VisionIcon({ size = 18, ...props }: IconProps) {
-  return (
-    <svg {...createIconProps(size, props)}>
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <rect x="6.5" y="7.5" width="5" height="4.5" rx="1" />
-      <rect x="13.5" y="10.5" width="4" height="5" rx="1" />
-    </svg>
-  )
-}
-
 export function HabitsIcon({ size = 16, ...props }: IconProps) {
   return (
     <svg {...createIconProps(size, props)}>

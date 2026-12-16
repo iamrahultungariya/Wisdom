@@ -25,8 +25,6 @@ import {
   SearchIcon,
   SunIcon,
   UserIcon,
-  VisionIcon,
-  YouTubeIcon,
 } from '../icons/Icons'
 import { CommandPalette } from '../ui/CommandPalette'
 
@@ -48,12 +46,10 @@ const NAV_ITEMS: Array<{
   { id: 'habits', label: 'Habits', Icon: HabitsIcon },
   { id: 'money', label: 'Money', Icon: MoneyIcon },
   { id: 'market', label: 'Market', Icon: MarketIcon, group: 'Planning & Mind' },
-  { id: 'vision', label: 'Vision', Icon: VisionIcon, group: 'Planning & Mind' },
   { id: 'manifest', label: 'Manifest', Icon: ManifestIcon, group: 'Planning & Mind' },
   { id: 'calendar', label: 'Calendar', Icon: CalendarIcon, group: 'Planning & Mind' },
   { id: 'bhakti', label: 'Bhakti', Icon: BhaktiIcon, group: 'Planning & Mind' },
   { id: 'posts', label: 'Posts', Icon: PostsIcon, group: 'Creator' },
-  { id: 'youtube', label: 'YouTube', Icon: YouTubeIcon, group: 'Creator' },
   { id: 'watch_later', label: 'Watch Later', Icon: BookmarkIcon, group: 'Creator' },
 ]
 
@@ -77,11 +73,9 @@ const MOBILE_MORE_NAV: Array<{
 }> = [
   { id: 'habits', label: 'Habits', Icon: HabitsIcon },
   { id: 'market', label: 'Market', Icon: MarketIcon },
-  { id: 'vision', label: 'Vision', Icon: VisionIcon },
   { id: 'manifest', label: 'Manifest', Icon: ManifestIcon },
   { id: 'calendar', label: 'Calendar', Icon: CalendarIcon },
   { id: 'posts', label: 'Posts', Icon: PostsIcon },
-  { id: 'youtube', label: 'YouTube', Icon: YouTubeIcon },
   { id: 'watch_later', label: 'Watch Later', Icon: BookmarkIcon },
   { id: 'bhakti', label: 'Bhakti', Icon: BhaktiIcon },
   { id: 'profile', label: 'Profile', Icon: UserIcon },

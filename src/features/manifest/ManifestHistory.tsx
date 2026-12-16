@@ -25,16 +25,6 @@ export function ManifestHistory() {
     [],
   )
 
-  const achievedVisions = useLiveQuery(
-    () =>
-      db.visionNodes
-        .where('timelineStage')
-        .equals('achieved')
-        .toArray(),
-    [],
-    [],
-  )
-
   const entryDates = useMemo(() => {
     const set = new Set<string>()
     for (const e of entries) set.add(e.date)
@@ -145,15 +135,6 @@ export function ManifestHistory() {
 
       {/* Timeline */}
       <div className="lg:col-span-7 space-y-3">
-        {achievedVisions.length > 0 && (
-          <div className="rounded-[10px] border border-[#C9DFCD] bg-[#E4F0E6]/40 p-3 flex items-center justify-between">
-            <span className="text-xs font-medium text-[#15803D]">
-              {achievedVisions.length} vision
-              {achievedVisions.length === 1 ? '' : 's'} achieved on your journey
-            </span>
-          </div>
-        )}
-
         {visibleEntries.length === 0 ? (
           <div className="rounded-[12px] border border-[#DADDD8] bg-[#EEF0F2]/40 p-8 text-center text-xs text-[#575754]">
             No journal entries for this selection yet.

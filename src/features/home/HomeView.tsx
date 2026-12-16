@@ -10,7 +10,6 @@ import {
   MoneyIcon,
   RefreshIcon,
   ScheduleIcon,
-  VisionIcon,
 } from '../../components/icons/Icons'
 import { Button } from '../../components/ui/Button'
 import { Select } from '../../components/ui/Select'
@@ -64,8 +63,6 @@ export function HomeView({ user }: HomeViewProps) {
   const transactions = useLiveQuery(() => db.transactions.toArray(), [], [])
   const calendarPlans = useLiveQuery(() => db.calendarPlans.toArray(), [], [])
   const posts = useLiveQuery(() => db.posts.toArray(), [], [])
-  const youtubeScripts = useLiveQuery(() => db.youtubeScripts.toArray(), [], [])
-  const visionBoards = useLiveQuery(() => db.visionBoards.toArray(), [], [])
   const manifestToday = useLiveQuery(
     () => db.manifestEntries.where('date').equals(todayIso).count(),
     [todayIso],
@@ -199,9 +196,6 @@ export function HomeView({ user }: HomeViewProps) {
   )
 
   const scheduledPostsCount = posts.filter((p) => p.status === 'scheduled').length
-  const activeScriptsCount = youtubeScripts.filter(
-    (s) => s.status !== 'published',
-  ).length
 
   return (
     <div className="space-y-6 pb-8">
@@ -218,14 +212,6 @@ export function HomeView({ user }: HomeViewProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setActiveModule('vision')}
-          >
-            <VisionIcon size={14} />
-            Vision ({visionBoards.length})
-          </Button>
           <Button
             variant="secondary"
             size="sm"
@@ -554,8 +540,7 @@ export function HomeView({ user }: HomeViewProps) {
                     Upcoming Plans &amp; Creator
                   </h2>
                   <p className="text-[11px] text-[#575754]">
-                    {scheduledPostsCount} scheduled posts · {activeScriptsCount}{' '}
-                    active scripts
+                    {scheduledPostsCount} scheduled posts
                   </p>
                 </div>
               </div>

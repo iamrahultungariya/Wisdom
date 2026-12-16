@@ -70,8 +70,6 @@ export function ProfileView({
 
   const localCounts = useLiveQuery(async () => {
     const [
-      visionBoards,
-      visionNodes,
       manifestEntries,
       affirmations,
       tx,
@@ -79,8 +77,6 @@ export function ProfileView({
       plans,
       posts,
     ] = await Promise.all([
-      db.visionBoards.count(),
-      db.visionNodes.filter((n) => !n.archivedAt).count(),
       db.manifestEntries.filter((e) => !e.archivedAt).count(),
       db.affirmations.count(),
       db.transactions.count(),
@@ -89,8 +85,6 @@ export function ProfileView({
       db.posts.count(),
     ])
     return {
-      visionBoards,
-      visionNodes,
       manifestEntries,
       affirmations,
       tx,
@@ -379,8 +373,6 @@ export function ProfileView({
         {localCounts && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
             {[
-              { label: 'Vision Boards', count: localCounts.visionBoards },
-              { label: 'Vision Elements', count: localCounts.visionNodes },
               { label: 'Manifest Entries', count: localCounts.manifestEntries },
               { label: 'Affirmations', count: localCounts.affirmations },
               { label: 'Schedule', count: localCounts.schedule },

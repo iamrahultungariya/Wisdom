@@ -1,5 +1,4 @@
 import { format } from 'date-fns'
-import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Select } from '../../components/ui/Select'
@@ -55,25 +54,9 @@ export function ManifestView() {
     buildPromptsForMethod('intention'),
   )
   const [body, setBody] = useState('')
-  const [linkedVisionNodeId, setLinkedVisionNodeId] = useState<string>('')
   const [activeEntryId, setActiveEntryId] = useState<string | null>(null)
   const [saveState, setSaveState] = useState<'Saved' | 'Saving...'>('Saved')
   const saveTimerRef = useRef<number | null>(null)
-
-  const activeVisions = useLiveQuery(
-    () =>
-      db.visionNodes
-        .filter(
-          (n) =>
-            !n.archivedAt &&
-            n.timelineStage !== 'achieved' &&
-            n.type !== 'frame' &&
-            n.type !== 'drawing',
-        )
-        .toArray(),
-    [],
-    [],
-  )
 
   useEffect(() => {
     let cancelled = false
@@ -92,12 +75,10 @@ export function ManifestView() {
               : buildPromptsForMethod(method),
           )
           setBody(found.body)
-          setLinkedVisionNodeId(found.linkedVisionNodeId ?? '')
         } else {
           setActiveEntryId(null)
           setPrompts(buildPromptsForMethod(method))
           setBody('')
-          setLinkedVisionNodeId('')
         }
       })
     return () => {
@@ -110,33 +91,20 @@ export function ManifestView() {
     [prompts, body],
   )
 
-  const visionOptions = useMemo(
-    () => [
-      { value: '', label: 'Link to Vision (optional)' },
-      ...activeVisions.map((v) => ({
-        value: v.id,
-        label: v.data.title || v.data.text?.slice(0, 34) || v.type,
-      })),
-    ],
-    [activeVisions],
-  )
-
   function scheduleSave(
     nextPrompts: ManifestPromptAnswer[],
     nextBody: string,
-    nextLinkedVisionId: string,
   ) {
     setSaveState('Saving...')
     if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current)
     saveTimerRef.current = window.setTimeout(() => {
-      void persistEntry(nextPrompts, nextBody, nextLinkedVisionId)
+      void persistEntry(nextPrompts, nextBody)
     }, 350)
   }
 
   async function persistEntry(
     nextPrompts: ManifestPromptAnswer[],
     nextBody: string,
-    nextLinkedVisionId: string,
   ) {
     const words = countEntryWords(nextPrompts, nextBody)
     if (words === 0 && !activeEntryId) {
@@ -153,7 +121,6 @@ export function ManifestView() {
       prompts: nextPrompts,
       body: nextBody,
       wordCount: words,
-      linkedVisionNodeId: nextLinkedVisionId || undefined,
       createdAt: now,
       updatedAt: now,
     }
@@ -164,7 +131,6 @@ export function ManifestView() {
         prompts: nextPrompts,
         body: nextBody,
         wordCount: words,
-        linkedVisionNodeId: nextLinkedVisionId || undefined,
         updatedAt: now,
       })
     } else {
@@ -184,19 +150,19 @@ export function ManifestView() {
       p.id === promptId ? { ...p, answer } : p,
     )
     setPrompts(next)
-    scheduleSave(next, body, linkedVisionNodeId)
+    scheduleSave(next, body)
   }
 
   function handleBodyChange(nextBody: string) {
     setBody(nextBody)
-    scheduleSave(prompts, nextBody, linkedVisionNodeId)
+    scheduleSave(prompts, nextBody)
   }
 
   function handleInsertAffirmation(text: string) {
     const nextBody = body.trim() ? `${body.trim()}\n${text}` : text
     setBody(nextBody)
     setTab('write')
-    scheduleSave(prompts, nextBody, linkedVisionNodeId)
+    scheduleSave(prompts, nextBody)
     toast.success('Affirmation added to today’s entry')
   }
 
@@ -278,23 +244,6 @@ export function ManifestView() {
                     className="w-[172px]"
                   />
                 </div>
-
-                {activeVisions.length > 0 && (
-                  <Select
-                    ariaLabel="Link to vision"
-                    size="sm"
-                    searchable
-                    searchPlaceholder="Search visions..."
-                    align="right"
-                    value={linkedVisionNodeId}
-                    onChange={(val) => {
-                      setLinkedVisionNodeId(val)
-                      scheduleSave(prompts, body, val)
-                    }}
-                    options={visionOptions}
-                    className="w-[210px]"
-                  />
-                )}
               </div>
 
               {currentMethodMeta && (

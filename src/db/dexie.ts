@@ -12,12 +12,8 @@ import type {
   PostItem,
   ScheduleBlock,
   SocialAccount,
-  VisionBoard,
-  VisionEdge,
-  VisionNode,
   WatchLaterItem,
   WatchLaterPlaylist,
-  YouTubeScript,
 } from '../types/domain'
 
 export type SyncTableName =
@@ -29,12 +25,8 @@ export type SyncTableName =
   | 'calendar_plans'
   | 'social_accounts'
   | 'posts'
-  | 'youtube_scripts'
   | 'watch_later_playlists'
   | 'watch_later_items'
-  | 'vision_boards'
-  | 'vision_nodes'
-  | 'vision_edges'
   | 'manifest_entries'
   | 'affirmations'
 
@@ -55,15 +47,11 @@ class WisdomDatabase extends Dexie {
   calendarPlans!: EntityTable<CalendarPlan, 'id'>
   socialAccounts!: EntityTable<SocialAccount, 'id'>
   posts!: EntityTable<PostItem, 'id'>
-  youtubeScripts!: EntityTable<YouTubeScript, 'id'>
   watchLaterPlaylists!: EntityTable<WatchLaterPlaylist, 'id'>
   watchLaterItems!: EntityTable<WatchLaterItem, 'id'>
   bhaktiNotebooks!: EntityTable<BhaktiNotebook, 'notebookId'>
   deletedRecords!: EntityTable<DeletedRecord, 'key'>
   mediaBlobs!: EntityTable<MediaBlobRecord, 'id'>
-  visionBoards!: EntityTable<VisionBoard, 'id'>
-  visionNodes!: EntityTable<VisionNode, 'id'>
-  visionEdges!: EntityTable<VisionEdge, 'id'>
   manifestEntries!: EntityTable<ManifestEntry, 'id'>
   affirmations!: EntityTable<AffirmationItem, 'id'>
 
@@ -175,6 +163,12 @@ class WisdomDatabase extends Dexie {
       manifestEntries:
         'id, date, mode, method, unlockAt, archivedAt, updatedAt, createdAt',
       affirmations: 'id, category, isFavorite, updatedAt, createdAt',
+    })
+    this.version(8).stores({
+      youtubeScripts: null,
+      visionBoards: null,
+      visionNodes: null,
+      visionEdges: null,
     })
   }
 }

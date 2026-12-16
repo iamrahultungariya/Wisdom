@@ -106,4 +106,4 @@ export interface MarketAlert {
 
 export type TimeframeKey = '24H' | '7D' | '30D' | 'ALL'
 export type ChartMode = 'value' | 'nifty_compare'
-export type MarketTab = 'overview' | 'picks' | 'rebalances' | 'alerts'
+export type MarketTab = 'overview' | 'picks' | 'rebalances' | 'alerts' | 'paper'

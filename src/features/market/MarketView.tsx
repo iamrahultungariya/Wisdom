@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useVirtualizer } from '@tanstack/react-virtual'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { RefreshIcon, SearchIcon } from '../../components/icons/Icons'
 import { getSupabaseClient, isSupabaseConfigured } from '../../lib/supabase'
+import { LocalPaperTrade } from './LocalPaperTrade'
 import { MarketChart } from './MarketChart'
 import type {
   ChartMode,
@@ -156,7 +156,7 @@ export function MarketView() {
   const [sortAsc, setSortAsc] = useState(false)
   const [selectedPickDate, setSelectedPickDate] = useState<string>('')
 
-  const listParentRef = useRef<HTMLDivElement | null>(null)
+  const [visibleCountByIndex, setVisibleCountByIndex] = useState<Record<string, number>>({})
 
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ['market-bundle'],
@@ -272,12 +272,13 @@ export function MarketView() {
     return { up, down, flat, total: list.length }
   }, [activeSnapshot])
 
-  const rowVirtualizer = useVirtualizer({
-    count: stocks.length,
-    getScrollElement: () => listParentRef.current,
-    estimateSize: () => 56,
-    overscan: 8,
-  })
+  const activeIndexKey = activeSnapshot?.id ?? selectedIndexId
+  const visibleLimit = visibleCountByIndex[activeIndexKey] ?? 8
+  const visibleStocks = useMemo(
+    () => stocks.slice(0, visibleLimit),
+    [stocks, visibleLimit],
+  )
+  const hasMoreStocks = stocks.length > visibleStocks.length
 
   const pickDates = useMemo(
     () => Array.from(new Set(picks.map((p) => p.date))),
@@ -398,6 +399,7 @@ export function MarketView() {
             { id: 'picks', label: `Top Picks${picks.length ? ` (${visiblePicks.length})` : ''}` },
             { id: 'rebalances', label: 'Rebalances' },
             { id: 'alerts', label: 'Alerts', badge: unreadAlertsCount },
+            { id: 'paper', label: 'Paper Trade (7D)' },
           ] as Array<{ id: MarketTab; label: string; badge?: number }>
         ).map((tab) => {
           const isActive = activeTab === tab.id
@@ -729,7 +731,7 @@ export function MarketView() {
             </div>
           )}
 
-          {/* Virtualized Constituents List */}
+          {/* Constituents List (8 per page, Load More per index) */}
           {activeSnapshot && (
             <div className="rounded-[12px] border border-[var(--color-border-hairline)] bg-[var(--color-surface)] overflow-hidden surface-specular">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border-hairline)] px-4 py-3">
@@ -737,8 +739,8 @@ export function MarketView() {
                   <h2 className="text-sm font-semibold text-[var(--color-ink)]">
                     {activeSnapshot.name} Constituents
                   </h2>
-                  <p className="text-[11px] text-[var(--color-ink-muted)]">
-                    {stocks.length} stocks · virtualized list
+                  <p className="text-[11px] text-[var(--color-ink-muted)] tabular-nums">
+                    Showing {visibleStocks.length} of {stocks.length} stocks
                   </p>
                 </div>
 
@@ -809,70 +811,69 @@ export function MarketView() {
                     </div>
                   </div>
 
-                  <div
-                    ref={listParentRef}
-                    className="max-h-[420px] overflow-y-auto"
-                  >
-                    <div
-                      style={{
-                        height: `${rowVirtualizer.getTotalSize()}px`,
-                        position: 'relative',
-                        width: '100%',
-                      }}
-                    >
-                      {rowVirtualizer.getVirtualItems().map((virtualRow) => {
-                        const stock = stocks[virtualRow.index]
-                        const pos = Number(stock.day_change_pct) >= 0
-                        return (
-                          <div
-                            key={stock.symbol}
-                            style={{
-                              position: 'absolute',
-                              top: 0,
-                              left: 0,
-                              width: '100%',
-                              height: `${virtualRow.size}px`,
-                              transform: `translateY(${virtualRow.start}px)`,
-                            }}
-                            className="grid grid-cols-12 items-center border-b border-[var(--color-border-hairline)] px-4 text-xs hover:bg-[var(--color-canvas)]/60"
-                          >
-                            <div className="col-span-5 min-w-0 pr-2">
-                              <div className="truncate font-semibold text-[var(--color-ink)]">
-                                {stock.symbol}
-                              </div>
-                              <div className="truncate text-[11px] text-[var(--color-ink-muted)]">
-                                {stock.name}
-                              </div>
+                  <div className="divide-y divide-[var(--color-border-hairline)]">
+                    {visibleStocks.map((stock) => {
+                      const pos = Number(stock.day_change_pct) >= 0
+                      return (
+                        <div
+                          key={stock.symbol}
+                          className="grid grid-cols-12 items-center px-4 py-3 text-xs hover:bg-[var(--color-canvas)]/60"
+                        >
+                          <div className="col-span-5 min-w-0 pr-2">
+                            <div className="truncate font-semibold text-[var(--color-ink)]">
+                              {stock.symbol}
                             </div>
-                            <div className="col-span-3 text-right tabular-nums">
-                              <div className="font-medium text-[var(--color-ink)]">
-                                ₹{formatPrice(Number(stock.price))}
-                              </div>
-                              {stock.open !== undefined && (
-                                <div className="text-[10px] text-[var(--color-ink-muted)]">
-                                  Open ₹{formatPrice(Number(stock.open))}
-                                </div>
-                              )}
-                            </div>
-                            <div
-                              className="col-span-2 text-right font-semibold tabular-nums"
-                              style={{
-                                color: pos
-                                  ? 'var(--color-credit)'
-                                  : 'var(--color-debit)',
-                              }}
-                            >
-                              {pos ? '+' : ''}
-                              {Number(stock.day_change_pct).toFixed(2)}%
-                            </div>
-                            <div className="col-span-2 text-right tabular-nums text-[var(--color-ink-muted)]">
-                              {formatCompactVolume(Number(stock.volume))}
+                            <div className="truncate text-[11px] text-[var(--color-ink-muted)]">
+                              {stock.name}
                             </div>
                           </div>
-                        )
-                      })}
-                    </div>
+                          <div className="col-span-3 text-right tabular-nums">
+                            <div className="font-medium text-[var(--color-ink)]">
+                              ₹{formatPrice(Number(stock.price))}
+                            </div>
+                            {stock.open !== undefined && (
+                              <div className="text-[10px] text-[var(--color-ink-muted)]">
+                                Open ₹{formatPrice(Number(stock.open))}
+                              </div>
+                            )}
+                          </div>
+                          <div
+                            className="col-span-2 text-right font-semibold tabular-nums"
+                            style={{
+                              color: pos
+                                ? 'var(--color-credit)'
+                                : 'var(--color-debit)',
+                            }}
+                          >
+                            {pos ? '+' : ''}
+                            {Number(stock.day_change_pct).toFixed(2)}%
+                          </div>
+                          <div className="col-span-2 text-right tabular-nums text-[var(--color-ink-muted)]">
+                            {formatCompactVolume(Number(stock.volume))}
+                          </div>
+                        </div>
+                      )
+                    })}
                   </div>
+                  {hasMoreStocks && (
+                    <div className="flex items-center justify-between border-t border-[var(--color-border-hairline)] bg-[var(--color-canvas)]/40 px-4 py-2.5">
+                      <span className="text-[11px] text-[var(--color-ink-muted)] tabular-nums">
+                        Showing {visibleStocks.length} of {stocks.length}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setVisibleCountByIndex((prev) => ({
+                            ...prev,
+                            [activeIndexKey]: (prev[activeIndexKey] ?? 8) + 8,
+                          }))
+                        }
+                        className="rounded-[7px] border border-[var(--color-border-hairline)] bg-[var(--color-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-surface)]"
+                      >
+                        Load more (+{Math.min(8, stocks.length - visibleStocks.length)})
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -1239,6 +1240,8 @@ export function MarketView() {
           )}
         </div>
       )}
+      {/* TEMPORARY 1-WEEK LOCAL PAPER TRADE TAB */}
+      {activeTab === 'paper' && <LocalPaperTrade snapshots={snapshots} />}
     </div>
   )
 }
