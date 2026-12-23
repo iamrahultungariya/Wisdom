@@ -21,11 +21,6 @@ const CalendarView = lazy(() =>
     default: m.CalendarView,
   })),
 )
-const HabitsView = lazy(() =>
-  import('./features/habits/HabitsView').then((m) => ({
-    default: m.HabitsView,
-  })),
-)
 const MoneyView = lazy(() =>
   import('./features/money/MoneyView').then((m) => ({ default: m.MoneyView })),
 )
@@ -33,9 +28,6 @@ const MarketView = lazy(() =>
   import('./features/market/MarketView').then((m) => ({
     default: m.MarketView,
   })),
-)
-const PostsView = lazy(() =>
-  import('./features/posts/PostsView').then((m) => ({ default: m.PostsView })),
 )
 const ProfileView = lazy(() =>
   import('./features/profile/ProfileView').then((m) => ({
@@ -110,13 +102,10 @@ const ActiveWorkspace = memo(function ActiveWorkspace({
     case 'manifest':
       return <ManifestView />
     case 'schedule':
-      return <ScheduleView />
     case 'habits':
-      return <HabitsView />
+      return <ScheduleView />
     case 'calendar':
       return <CalendarView />
-    case 'posts':
-      return <PostsView />
     case 'watch_later':
       return (
         <WatchLaterView

@@ -44,34 +44,32 @@ export function FutureLettersPanel() {
     }
     await db.manifestEntries.put(entry)
     setBody('')
-    toast.success(
-      `Letter sealed until ${format(unlockDate, 'MMM d, yyyy')}`,
-    )
+    toast.success(`Letter sealed until ${format(unlockDate, 'MMM d, yyyy')}`)
   }
 
   return (
     <div className="space-y-4">
-      <div className="rounded-[12px] border border-[#DADDD8] bg-[#FAFAFF] p-4 space-y-3 surface-specular">
+      <div className="rounded-[12px] border border-[#DADDD8] bg-[#FAFAFF] p-4 sm:p-5 space-y-3.5 surface-specular">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-semibold text-[#1C1C1C]">
               Future Self Letters
             </h2>
-            <p className="text-xs text-[#575754]">
-              Write a letter today and seal it until a future date.
+            <p className="text-xs text-[#575754] mt-0.5">
+              Write a time-capsule letter today and unlock it on a future date.
             </p>
           </div>
-          <div className="flex items-center gap-1 p-0.5 rounded-[7px] bg-[#EEF0F2] border border-[#DADDD8]">
+          <div className="flex items-center gap-1 p-1 rounded-[8px] bg-[#EEF0F2] border border-[#DADDD8]">
             {([30, 90, 365] as const).map((days) => (
               <button
                 key={days}
                 type="button"
                 onClick={() => setPresetDays(days)}
                 className={[
-                  'h-7 px-2.5 text-xs font-medium rounded-[5px] cursor-pointer',
+                  'h-7 px-2.5 text-xs font-medium rounded-[5px] cursor-pointer transition-colors',
                   presetDays === days
-                    ? 'bg-[#FAFAFF] text-[#1C1C1C] border border-[#DADDD8]'
-                    : 'text-[#575754] hover:text-[#1C1C1C]',
+                    ? 'bg-[#FAFAFF] text-[#1C1C1C] border border-[#DADDD8] shadow-xs'
+                    : 'text-[#575754] border border-transparent hover:text-[#1C1C1C]',
                 ].join(' ')}
               >
                 {days === 365 ? '1 Year' : `${days} Days`}
@@ -85,17 +83,17 @@ export function FutureLettersPanel() {
           onChange={(e) => setBody(e.target.value)}
           rows={5}
           placeholder="Dear Future Me..."
-          className="w-full p-3 text-xs leading-relaxed rounded-[8px] bg-[#EEF0F2]/60 border border-[#DADDD8] text-[#1C1C1C] outline-none resize-y"
+          className="w-full p-3.5 text-[13px] leading-relaxed rounded-[9px] bg-[#EEF0F2]/60 border border-[#DADDD8] text-[#1C1C1C] placeholder:text-[#575754]/60 focus:bg-[#FAFAFF] focus:border-[#1C1C1C]/45 outline-none resize-y transition-colors"
         />
 
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] text-[#575754]">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <span className="text-[11px] font-medium text-[#575754]">
             Unlocks on {format(addDays(new Date(), presetDays), 'MMMM d, yyyy')}
           </span>
           <button
             type="button"
             onClick={() => void handleSealLetter()}
-            className="h-8 px-3.5 text-xs font-medium rounded-[7px] bg-[#1C1C1C] text-[#FAFAFF] cursor-pointer"
+            className="h-8 px-4 text-xs font-medium rounded-[7px] bg-[#1C1C1C] text-[#FAFAFF] cursor-pointer hover:opacity-90 transition"
           >
             Seal Letter
           </button>
@@ -104,8 +102,8 @@ export function FutureLettersPanel() {
 
       <div className="space-y-2.5">
         {letters.length === 0 ? (
-          <div className="rounded-[12px] border border-[#DADDD8] bg-[#EEF0F2]/40 p-8 text-center text-xs text-[#575754]">
-            No sealed letters yet.
+          <div className="rounded-[12px] border border-dashed border-[#DADDD8] bg-[#EEF0F2]/40 p-8 text-center text-xs text-[#575754]">
+            No sealed letters yet. Write one above to send a note ahead in time.
           </div>
         ) : (
           letters.map((letter) => {
@@ -114,32 +112,36 @@ export function FutureLettersPanel() {
             return (
               <div
                 key={letter.id}
-                className="rounded-[10px] border border-[#DADDD8] bg-[#FAFAFF] p-3.5 space-y-2"
+                className={[
+                  'rounded-[12px] border border-[#DADDD8] border-l-[3px] bg-[#FAFAFF] p-4 space-y-2 surface-specular',
+                  isUnlocked ? 'border-l-[#15803D]' : 'border-l-[#D97706]',
+                ].join(' ')}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium text-[#575754] tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-[#575754] tabular-nums">
                     Written {format(letter.createdAt, 'MMM d, yyyy')}
                   </span>
                   <span
                     className={[
-                      'text-[10px] font-medium px-2 py-0.5 rounded border',
+                      'text-[10px] font-semibold px-2 py-0.5 rounded-[5px] border',
                       isUnlocked
-                        ? 'bg-[#E4F0E6] text-[#15803D] border-[#C9DFCD]'
-                        : 'bg-[#EEF0F2] text-[#575754] border-[#DADDD8]',
+                        ? 'bg-[#15803D]/10 text-[#15803D] border-[#15803D]/25'
+                        : 'bg-[#FEF3C7] text-[#B45309] border-[#D97706]/40',
                     ].join(' ')}
                   >
                     {isUnlocked
                       ? 'Unlocked'
-                      : `Unlocks ${formatDistanceToNow(unlockAt, { addSuffix: true })}`}
+                      : `Sealed · Unlocks ${formatDistanceToNow(unlockAt, { addSuffix: true })}`}
                   </span>
                 </div>
                 {isUnlocked ? (
-                  <p className="text-xs leading-relaxed text-[#1C1C1C] whitespace-pre-wrap">
+                  <p className="text-[13px] leading-relaxed text-[#1C1C1C] whitespace-pre-wrap">
                     {letter.body}
                   </p>
                 ) : (
                   <p className="text-xs italic text-[#575754]">
-                    Sealed until {format(unlockAt, 'MMMM d, yyyy')}. Stay patient and keep building.
+                    Sealed until {format(unlockAt, 'MMMM d, yyyy')}. Stay
+                    patient and keep building.
                   </p>
                 )}
               </div>

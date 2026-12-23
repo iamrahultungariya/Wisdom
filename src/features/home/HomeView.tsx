@@ -62,7 +62,6 @@ export function HomeView({ user }: HomeViewProps) {
   const habitLogs = useLiveQuery(() => db.habitLogs.toArray(), [], [])
   const transactions = useLiveQuery(() => db.transactions.toArray(), [], [])
   const calendarPlans = useLiveQuery(() => db.calendarPlans.toArray(), [], [])
-  const posts = useLiveQuery(() => db.posts.toArray(), [], [])
   const manifestToday = useLiveQuery(
     () => db.manifestEntries.where('date').equals(todayIso).count(),
     [todayIso],
@@ -194,8 +193,6 @@ export function HomeView({ user }: HomeViewProps) {
         .slice(0, 3),
     [calendarPlans, todayIso],
   )
-
-  const scheduledPostsCount = posts.filter((p) => p.status === 'scheduled').length
 
   return (
     <div className="space-y-6 pb-8">
@@ -391,7 +388,7 @@ export function HomeView({ user }: HomeViewProps) {
               </div>
               <button
                 type="button"
-                onClick={() => setActiveModule('habits')}
+                onClick={() => setActiveModule('schedule')}
                 className="text-xs font-medium text-[#1D4ED8] hover:underline"
               >
                 Open →
@@ -537,10 +534,10 @@ export function HomeView({ user }: HomeViewProps) {
                 </span>
                 <div>
                   <h2 className="text-sm font-semibold text-[#1C1C1C]">
-                    Upcoming Plans &amp; Creator
+                    Upcoming Plans
                   </h2>
                   <p className="text-[11px] text-[#575754]">
-                    {scheduledPostsCount} scheduled posts
+                    {upcomingPlans.length} upcoming {upcomingPlans.length === 1 ? 'item' : 'items'}
                   </p>
                 </div>
               </div>

@@ -12,14 +12,12 @@ import {
   BookmarkIcon,
   CalendarIcon,
   ChevronDownIcon,
-  HabitsIcon,
   HomeIcon,
   ManifestIcon,
   MarketIcon,
   MoneyIcon,
   MoonIcon,
   MoreHorizontalIcon,
-  PostsIcon,
   RefreshIcon,
   ScheduleIcon,
   SearchIcon,
@@ -43,18 +41,16 @@ const NAV_ITEMS: Array<{
 }> = [
   { id: 'home', label: 'Home', Icon: HomeIcon },
   { id: 'schedule', label: 'Schedule', Icon: ScheduleIcon },
-  { id: 'habits', label: 'Habits', Icon: HabitsIcon },
   { id: 'money', label: 'Money', Icon: MoneyIcon },
   { id: 'market', label: 'Market', Icon: MarketIcon, group: 'Planning & Mind' },
   { id: 'manifest', label: 'Manifest', Icon: ManifestIcon, group: 'Planning & Mind' },
   { id: 'calendar', label: 'Calendar', Icon: CalendarIcon, group: 'Planning & Mind' },
   { id: 'bhakti', label: 'Bhakti', Icon: BhaktiIcon, group: 'Planning & Mind' },
-  { id: 'posts', label: 'Posts', Icon: PostsIcon, group: 'Creator' },
   { id: 'watch_later', label: 'Watch Later', Icon: BookmarkIcon, group: 'Creator' },
 ]
 
-const DESKTOP_PRIMARY_NAV = NAV_ITEMS.slice(0, 4)
-const DESKTOP_MORE_NAV = NAV_ITEMS.slice(4)
+const DESKTOP_PRIMARY_NAV = NAV_ITEMS.slice(0, 3)
+const DESKTOP_MORE_NAV = NAV_ITEMS.slice(3)
 
 const MOBILE_PRIMARY_NAV: Array<{
   id: Exclude<AppModule, 'profile'>
@@ -71,11 +67,9 @@ const MOBILE_MORE_NAV: Array<{
   label: string
   Icon: typeof ScheduleIcon
 }> = [
-  { id: 'habits', label: 'Habits', Icon: HabitsIcon },
   { id: 'market', label: 'Market', Icon: MarketIcon },
   { id: 'manifest', label: 'Manifest', Icon: ManifestIcon },
   { id: 'calendar', label: 'Calendar', Icon: CalendarIcon },
-  { id: 'posts', label: 'Posts', Icon: PostsIcon },
   { id: 'watch_later', label: 'Watch Later', Icon: BookmarkIcon },
   { id: 'bhakti', label: 'Bhakti', Icon: BhaktiIcon },
   { id: 'profile', label: 'Profile', Icon: UserIcon },

@@ -41,12 +41,17 @@ export interface MarketHistoryPoint {
   recorded_at: string
 }
 
+export type PickSide = 'long' | 'short'
+
 export interface MarketPick {
   date: string
   rank: number
   symbol: string
   name: string
   sector: string | null
+  side?: PickSide | 'buy' | 'sell' | string | null
+  direction?: PickSide | 'buy' | 'sell' | string | null
+  action?: PickSide | 'buy' | 'sell' | string | null
   current_price: number
   price_time: string
   reason: string
@@ -104,6 +109,27 @@ export interface MarketAlert {
   is_read: boolean
 }
 
+export const INDEX_BASE_VALUE = 5000
+export const LEGACY_INDEX_BASE = 1000
+
+/** Scales a 1000-base normalized value to the ₹5,000 weightage base. */
+export function scaleToFiveKBase(val: number): number {
+  if (!Number.isFinite(val)) return 0
+  // Values coming from Muse are currently normalized around 1000 (e.g. 900–1300).
+  // Once Muse pushes values already around 5000 (>= 2500), return them as-is.
+  return val < 2500 ? val * (INDEX_BASE_VALUE / LEGACY_INDEX_BASE) : val
+}
+
+export function normalizePickSide(pick: Pick<MarketPick, 'side' | 'direction' | 'action'>): PickSide {
+  const raw = String(pick.side ?? pick.direction ?? pick.action ?? 'long')
+    .trim()
+    .toLowerCase()
+  if (raw === 'short' || raw === 'sell' || raw === 'bear' || raw === 'bearish') {
+    return 'short'
+  }
+  return 'long'
+}
+
 export type TimeframeKey = '24H' | '7D' | '30D' | 'ALL'
 export type ChartMode = 'value' | 'nifty_compare'
-export type MarketTab = 'overview' | 'picks' | 'rebalances' | 'alerts' | 'paper'
+export type MarketTab = 'overview' | 'picks' | 'rebalances' | 'alerts'

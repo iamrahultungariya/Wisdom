@@ -719,33 +719,6 @@ export function CalendarView() {
                 </div>
               )
             })}
-
-            {selectedDayData.posts.map((post) => (
-              <div
-                key={post.id}
-                className="px-4 py-3.5 flex items-center justify-between gap-3 bg-[#EEF0F2]/40"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Badge tone="warning">{post.platform.toUpperCase()}</Badge>
-                    <p className="text-sm font-medium text-[#1C1C1C] truncate">
-                      {post.title}
-                    </p>
-                  </div>
-                  <p className="mt-0.5 text-xs text-[#575754]">
-                    Post · {post.status}
-                  </p>
-                </div>
-
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setActiveModule('posts')}
-                >
-                  Open Posts
-                </Button>
-              </div>
-            ))}
           </div>
         )}
       </section>

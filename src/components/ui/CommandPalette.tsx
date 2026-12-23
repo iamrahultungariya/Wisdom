@@ -6,13 +6,11 @@ import {
   BhaktiIcon,
   BookmarkIcon,
   CalendarIcon,
-  HabitsIcon,
   HomeIcon,
   ManifestIcon,
   MarketIcon,
   MoneyIcon,
   PlayIcon,
-  PostsIcon,
   ScheduleIcon,
   SearchIcon,
   UserIcon,
@@ -58,14 +56,8 @@ const MODULE_COMMANDS: Array<{
   {
     module: 'schedule',
     label: 'Schedule',
-    subtitle: 'Daily time-blocks & streaks',
+    subtitle: 'Daily time-blocks, habits & streaks',
     Icon: ScheduleIcon,
-  },
-  {
-    module: 'habits',
-    label: 'Habits',
-    subtitle: 'Full / Lite consistency & rest tokens',
-    Icon: HabitsIcon,
   },
   {
     module: 'calendar',
@@ -78,12 +70,6 @@ const MODULE_COMMANDS: Array<{
     label: 'Watch Later',
     subtitle: 'Saved videos, playlists & notes',
     Icon: BookmarkIcon,
-  },
-  {
-    module: 'posts',
-    label: 'Posts',
-    subtitle: 'Content drafts & social accounts',
-    Icon: PostsIcon,
   },
   {
     module: 'money',

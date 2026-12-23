@@ -1,4 +1,5 @@
 import { format } from 'date-fns'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Select } from '../../components/ui/Select'
@@ -22,11 +23,11 @@ import {
 
 type ManifestTab = 'write' | 'journey' | 'affirmations' | 'letters'
 
-const TAB_OPTIONS: ReadonlyArray<{ value: ManifestTab; label: string }> = [
-  { value: 'write', label: 'Write' },
-  { value: 'journey', label: 'Personal Journey' },
-  { value: 'affirmations', label: 'Affirmations' },
-  { value: 'letters', label: 'Future Letters' },
+const TAB_ITEMS: ReadonlyArray<{ id: ManifestTab; label: string }> = [
+  { id: 'write', label: 'Write' },
+  { id: 'journey', label: 'Journey' },
+  { id: 'affirmations', label: 'Affirmations' },
+  { id: 'letters', label: 'Future Letters' },
 ]
 
 const MODE_OPTIONS: ReadonlyArray<{ value: ManifestMode; label: string }> = [
@@ -57,6 +58,15 @@ export function ManifestView() {
   const [activeEntryId, setActiveEntryId] = useState<string | null>(null)
   const [saveState, setSaveState] = useState<'Saved' | 'Saving...'>('Saved')
   const saveTimerRef = useRef<number | null>(null)
+
+  const recentEntriesCount = useLiveQuery(
+    () =>
+      db.manifestEntries
+        .filter((e) => !e.archivedAt && !e.isLockedLetter)
+        .count(),
+    [],
+    0,
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -175,12 +185,16 @@ export function ManifestView() {
           {/* Editorial Header */}
           <div className="flex flex-wrap items-end justify-between gap-4 pb-4 border-b border-[#DADDD8]">
             <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-medium uppercase tracking-wider text-[#575754]">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#575754]">
                   {todayMeta.label}
                 </span>
                 <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#EEF0F2] text-[#575754] border border-[#DADDD8]">
                   Private Journal
+                </span>
+                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#EEF0F2] text-[#575754] border border-[#DADDD8] tabular-nums">
+                  {recentEntriesCount}{' '}
+                  {recentEntriesCount === 1 ? 'entry' : 'entries'}
                 </span>
               </div>
               <h1 className="text-2xl sm:text-[26px] font-semibold tracking-[-0.035em] leading-[1.15] text-[#1C1C1C]">
@@ -188,30 +202,19 @@ export function ManifestView() {
               </h1>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
-              <Select<ManifestTab>
-                ariaLabel="Manifest section"
-                size="sm"
-                searchable={false}
-                align="right"
-                value={tab}
-                onChange={setTab}
-                options={TAB_OPTIONS}
-                className="w-[162px]"
-              />
-
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={openPinSetup}
-                className="h-8 px-2.5 text-xs font-medium rounded-[6px] bg-[#EEF0F2] hover:bg-[#ECEBE4] border border-[#DADDD8] text-[#1C1C1C] cursor-pointer transition-colors"
+                className="h-8 px-3 text-xs font-medium rounded-[7px] bg-[#EEF0F2] hover:bg-[#ECEBE4] border border-[#DADDD8] text-[#1C1C1C] cursor-pointer transition-colors"
               >
-                {hasPin ? 'PIN Settings' : 'Set PIN'}
+                {hasPin ? 'PIN On' : 'Set PIN'}
               </button>
               {hasPin && (
                 <button
                   type="button"
                   onClick={lockNow}
-                  className="h-8 px-2.5 text-xs font-medium rounded-[6px] bg-[#1C1C1C] text-[#FAFAFF] cursor-pointer"
+                  className="h-8 px-3 text-xs font-medium rounded-[7px] bg-[#1C1C1C] text-[#FAFAFF] cursor-pointer hover:opacity-90 transition"
                 >
                   Lock
                 </button>
@@ -219,10 +222,57 @@ export function ManifestView() {
             </div>
           </div>
 
+          {/* Segmented Tab Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div
+              role="tablist"
+              aria-label="Manifest sections"
+              className="inline-flex flex-wrap items-center gap-1 p-1 rounded-[10px] bg-[#EEF0F2] border border-[#DADDD8]"
+            >
+              {TAB_ITEMS.map((item) => {
+                const isActive = tab === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setTab(item.id)}
+                    className={[
+                      'h-8 px-3 text-xs font-medium rounded-[7px] transition-colors cursor-pointer whitespace-nowrap',
+                      isActive
+                        ? 'bg-[#FAFAFF] text-[#1C1C1C] border border-[#DADDD8] shadow-xs'
+                        : 'text-[#575754] border border-transparent hover:text-[#1C1C1C]',
+                    ].join(' ')}
+                  >
+                    {item.label}
+                  </button>
+                )
+              })}
+            </div>
+
+            {tab === 'write' && (
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#DADDD8] bg-[#EEF0F2] px-3 py-1 text-[11px] font-medium text-[#575754] tabular-nums">
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    saveState === 'Saved'
+                      ? 'bg-[#15803D]'
+                      : 'bg-[#B45309] animate-pulse'
+                  }`}
+                />
+                <span>{saveState}</span>
+                <span>·</span>
+                <span>
+                  {wordCount} {wordCount === 1 ? 'word' : 'words'}
+                </span>
+              </div>
+            )}
+          </div>
+
           {tab === 'write' && (
-            <div className="space-y-5">
-              {/* Control Strip — All Custom Dropdowns */}
-              <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-[12px] bg-[#EEF0F2]/70 border border-[#DADDD8]">
+            <div className="space-y-4">
+              {/* Control Strip */}
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-[12px] bg-[#EEF0F2]/80 border border-[#DADDD8] surface-specular">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <Select<ManifestMode>
                     ariaLabel="Journal mode"
@@ -244,19 +294,16 @@ export function ManifestView() {
                     className="w-[172px]"
                   />
                 </div>
-              </div>
 
-              {currentMethodMeta && (
-                <div className="flex items-center gap-2 px-1 text-xs text-[#575754]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#1C1C1C]" />
-                  <span>
+                {currentMethodMeta && (
+                  <p className="text-xs text-[#575754] max-w-md">
                     <strong className="font-semibold text-[#1C1C1C]">
-                      {currentMethodMeta.label}
+                      {currentMethodMeta.label}:
                     </strong>{' '}
-                    — {currentMethodMeta.purpose}
-                  </span>
-                </div>
-              )}
+                    {currentMethodMeta.purpose}
+                  </p>
+                )}
+              </div>
 
               {/* Guided Prompts */}
               {prompts.length > 0 && (
@@ -264,10 +311,10 @@ export function ManifestView() {
                   {prompts.map((p, index) => (
                     <div
                       key={p.id}
-                      className="rounded-[14px] border border-[#DADDD8] bg-[#FAFAFF] p-4 sm:p-5 space-y-2.5 surface-specular transition-colors focus-within:border-[#1C1C1C]/40"
+                      className="rounded-[12px] border border-[#DADDD8] border-l-[3px] border-l-[#1C1C1C]/70 bg-[#FAFAFF] p-4 sm:p-5 space-y-2.5 surface-specular transition-colors focus-within:border-[#1C1C1C]/45 focus-within:border-l-[#1C1C1C]"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-semibold tabular-nums px-1.5 py-0.5 rounded bg-[#EEF0F2] text-[#575754] border border-[#DADDD8]">
+                        <span className="text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded-[5px] bg-[#EEF0F2] text-[#575754] border border-[#DADDD8]">
                           0{index + 1}
                         </span>
                         <label className="text-[13px] font-semibold tracking-[-0.01em] text-[#1C1C1C]">
@@ -281,7 +328,7 @@ export function ManifestView() {
                         }
                         rows={2}
                         placeholder="Write honestly and clearly..."
-                        className="w-full resize-y bg-transparent text-[13px] leading-[1.65] text-[#1C1C1C] placeholder:text-[#575754]/55 outline-none"
+                        className="w-full resize-y bg-transparent text-[13.5px] leading-[1.65] text-[#1C1C1C] placeholder:text-[#575754]/55 outline-none"
                       />
                     </div>
                   ))}
@@ -289,9 +336,9 @@ export function ManifestView() {
               )}
 
               {/* Free / Additional Writing Canvas */}
-              <div className="rounded-[14px] border border-[#DADDD8] bg-[#FAFAFF] p-4 sm:p-5 space-y-3 surface-specular transition-colors focus-within:border-[#1C1C1C]/40">
+              <div className="rounded-[12px] border border-[#DADDD8] bg-[#FAFAFF] p-4 sm:p-5 space-y-3 surface-specular transition-colors focus-within:border-[#1C1C1C]/45">
                 {prompts.length > 0 && (
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#575754]">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#575754]">
                     Additional thoughts / free writing
                   </label>
                 )}
@@ -300,14 +347,14 @@ export function ManifestView() {
                   onChange={(e) => handleBodyChange(e.target.value)}
                   rows={prompts.length === 0 ? 12 : 4}
                   placeholder="Write without restrictions..."
-                  className="w-full resize-y bg-transparent text-[13px] leading-[1.7] text-[#1C1C1C] placeholder:text-[#575754]/55 outline-none"
+                  className="w-full resize-y bg-transparent text-[13.5px] leading-[1.7] text-[#1C1C1C] placeholder:text-[#575754]/55 outline-none"
                 />
                 <div className="flex items-center justify-between pt-3 border-t border-[#DADDD8] text-[11px] text-[#575754]">
                   <span className="tabular-nums font-medium">
                     {wordCount} {wordCount === 1 ? 'word' : 'words'} written ·
-                    Private journal
+                    Private &amp; auto-saved locally
                   </span>
-                  <span className="font-medium">{saveState}</span>
+                  <span className="font-medium text-[#1C1C1C]">{saveState}</span>
                 </div>
               </div>
             </div>

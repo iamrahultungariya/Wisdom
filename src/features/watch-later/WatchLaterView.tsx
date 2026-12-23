@@ -1,18 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import {
   BookmarkIcon,
-  ChevronDownIcon,
-  EditIcon,
   PlayIcon,
   PlusIcon,
-  TrashIcon,
 } from '../../components/icons/Icons'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDeleteDialog } from '../../components/ui/ConfirmDeleteDialog'
-import { Select } from '../../components/ui/Select'
 import { db } from '../../db/dexie'
 import { useAppStore } from '../../store/useAppStore'
 import type {
@@ -21,6 +17,7 @@ import type {
   WatchLaterPlaylist,
 } from '../../types/domain'
 import { WatchLaterCard } from './WatchLaterCard'
+import { WatchLaterFilters } from './WatchLaterFilters'
 import {
   DEFAULT_CATEGORIES,
   isPortraitMedia,
@@ -50,128 +47,6 @@ interface WatchLaterViewProps {
   sharedUrl?: string | null
   sharedTitle?: string | null
   onConsumeShare?: () => void
-}
-
-interface PlaylistActionMenuProps {
-  playlistName: string
-  active: boolean
-  onEdit: () => void
-  onDelete: () => void
-}
-
-function PlaylistActionMenu({
-  playlistName,
-  active,
-  onEdit,
-  onDelete,
-}: PlaylistActionMenuProps) {
-  const rawId = useId()
-  const popoverId = `pl-menu-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  const panelRef = useRef<HTMLDivElement>(null)
-  const [fallbackPos, setFallbackPos] = useState<{
-    top: number
-    left: number
-  } | null>(null)
-
-  function updateFallbackPosition() {
-    if (
-      typeof CSS !== 'undefined' &&
-      typeof CSS.supports === 'function' &&
-      CSS.supports('position-area: block-end')
-    ) {
-      setFallbackPos(null)
-      return
-    }
-    const trigger = triggerRef.current
-    const panel = panelRef.current
-    if (!trigger || !panel) return
-
-    const rect = trigger.getBoundingClientRect()
-    const panelWidth = panel.offsetWidth || 136
-    const panelHeight = panel.offsetHeight || 84
-    const margin = 8
-    const gap = 4
-
-    const spaceBelow = window.innerHeight - rect.bottom
-    const openUpward = spaceBelow < panelHeight + margin && rect.top > spaceBelow
-    const top = openUpward
-      ? Math.max(margin, rect.top - panelHeight - gap)
-      : Math.min(window.innerHeight - panelHeight - margin, rect.bottom + gap)
-
-    const fitsRight = rect.left + panelWidth <= window.innerWidth - margin
-    const left = fitsRight
-      ? Math.max(margin, rect.left)
-      : Math.max(margin, rect.right - panelWidth)
-
-    setFallbackPos({ top, left })
-  }
-
-  return (
-    <>
-      <button
-        ref={triggerRef}
-        type="button"
-        popoverTarget={popoverId}
-        aria-label={`Actions for playlist ${playlistName}`}
-        title="Playlist actions"
-        className={`h-full w-6 border-l cursor-pointer transition-colors inline-flex items-center justify-center ${
-          active
-            ? 'text-[#FAFAFF]/80 border-[#FAFAFF]/20 hover:text-[#FAFAFF] hover:bg-[#FAFAFF]/10'
-            : 'text-[#575754] border-[#DADDD8] hover:text-[#1C1C1C] hover:bg-[#ECEBE4]'
-        }`}
-      >
-        <ChevronDownIcon size={12} />
-      </button>
-
-      <div
-        ref={panelRef}
-        id={popoverId}
-        {...({ popover: 'auto' } as Record<string, string>)}
-        onToggle={(e) => {
-          const nextOpen = (e.nativeEvent as ToggleEvent).newState === 'open'
-          if (nextOpen) {
-            requestAnimationFrame(updateFallbackPosition)
-          }
-        }}
-        style={
-          fallbackPos
-            ? {
-                position: 'fixed',
-                inset: 'auto',
-                margin: 0,
-                top: `${fallbackPos.top}px`,
-                left: `${fallbackPos.left}px`,
-              }
-            : undefined
-        }
-        className="anchored-action-panel min-w-[136px] rounded-[10px] border border-[#DADDD8] bg-[#FAFAFF] p-1 shadow-[0_10px_28px_rgba(28,28,28,0.12)] surface-specular"
-      >
-        <button
-          type="button"
-          onClick={() => {
-            panelRef.current?.hidePopover?.()
-            onEdit()
-          }}
-          className="w-full flex items-center gap-2 px-2.5 py-2 text-xs font-medium rounded-[6px] text-left text-[#1C1C1C] hover:bg-[#EEF0F2] transition-colors duration-100 cursor-pointer"
-        >
-          <EditIcon size={13} />
-          <span>Edit</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            panelRef.current?.hidePopover?.()
-            onDelete()
-          }}
-          className="w-full flex items-center gap-2 px-2.5 py-2 text-xs font-medium rounded-[6px] text-left text-[#BE123C] hover:bg-[#BE123C]/10 transition-colors duration-100 cursor-pointer"
-        >
-          <TrashIcon size={13} />
-          <span>Delete</span>
-        </button>
-      </div>
-    </>
-  )
 }
 
 export function WatchLaterView({
@@ -464,137 +339,35 @@ export function WatchLaterView({
         </div>
       </div>
 
-      {/* Merged Search + Category & App Filter Bar */}
-      <div className="bg-[#FAFAFF] border border-[#DADDD8] rounded-[10px] p-4 space-y-3">
-        <div className="flex flex-row items-center gap-2 sm:gap-3">
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by title or personal note..."
-            className="flex-1 min-w-0 h-10 px-3 text-sm text-[#1C1C1C] bg-[#EEF0F2] border border-[#DADDD8] rounded-[6px] placeholder:text-[#575754]/70 focus:bg-[#FAFAFF] focus:border-[#1C1C1C] focus:outline-none transition-colors duration-100"
-          />
-
-          <Select
-            ariaLabel="Filter by category"
-            value={selectedCategory}
-            onChange={(val) => {
-              setSelectedCategory(val)
-              setSelectedPlaylistId('all')
-            }}
-            options={[
-              { value: 'all', label: 'All Categories' },
-              ...categories.map((cat) => ({ value: cat, label: cat })),
-            ]}
-            searchPlaceholder="Search category..."
-            align="right"
-            className="w-32 sm:w-44 shrink-0"
-          />
-
-          <Select
-            ariaLabel="Filter by app"
-            value={platformFilter}
-            onChange={(val) =>
-              setPlatformFilter(val as WatchLaterPlatform | 'all')
-            }
-            options={[
-              { value: 'all', label: 'All Apps' },
-              { value: 'youtube', label: 'YouTube' },
-              { value: 'instagram', label: 'Instagram' },
-              { value: 'x', label: 'X (Twitter)' },
-              { value: 'pinterest', label: 'Pinterest' },
-            ]}
-            searchPlaceholder="Search app..."
-            align="right"
-            className="w-28 sm:w-36 shrink-0"
-          />
-        </div>
-
-        {/* Format segmented filter */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-medium text-[#575754] mr-1">
-            Format:
-          </span>
-          {(
-            [
-              { value: 'all', label: 'All' },
-              { value: 'videos', label: 'Videos' },
-              { value: 'shortform', label: 'Shorts & Reels' },
-              { value: 'posts', label: 'X & Pins' },
-            ] as const
-          ).map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => setFormatFilter(opt.value)}
-              className={`px-2.5 py-1 rounded-[6px] text-xs font-medium transition-colors cursor-pointer ${
-                formatFilter === opt.value
-                  ? 'bg-[#1C1C1C] text-[#FAFAFF]'
-                  : 'bg-[#EEF0F2] text-[#575754] hover:text-[#1C1C1C]'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Playlists row */}
-        {visiblePlaylists.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-3 border-t border-[#DADDD8]">
-            <span className="text-[11px] font-medium text-[#575754] mr-1">
-              Playlists:
-            </span>
-            <button
-              type="button"
-              onClick={() => setSelectedPlaylistId('all')}
-              className={`h-7 inline-flex items-center px-2.5 rounded-[6px] border text-xs font-medium transition-colors cursor-pointer ${
-                selectedPlaylistId === 'all'
-                  ? 'bg-[#1C1C1C] text-[#FAFAFF] border-[#1C1C1C]'
-                  : 'bg-[#EEF0F2] text-[#575754] border-[#DADDD8] hover:text-[#1C1C1C] hover:bg-[#ECEBE4]'
-              }`}
-            >
-              All
-            </button>
-            {visiblePlaylists.map((pl) => {
-              const active = selectedPlaylistId === pl.id
-              return (
-                <div
-                  key={pl.id}
-                  className={`inline-flex items-stretch h-7 rounded-[6px] border overflow-hidden transition-colors ${
-                    active
-                      ? 'bg-[#1C1C1C] text-[#FAFAFF] border-[#1C1C1C]'
-                      : 'bg-[#EEF0F2] text-[#575754] border-[#DADDD8]'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setSelectedPlaylistId(pl.id)}
-                    className={`h-full inline-flex items-center gap-1 px-2.5 text-xs font-medium transition-colors cursor-pointer ${
-                      active
-                        ? 'text-[#FAFAFF]'
-                        : 'text-[#575754] hover:text-[#1C1C1C] hover:bg-[#ECEBE4]'
-                    }`}
-                  >
-                    <span>{pl.name}</span>
-                    <span className="opacity-70">
-                      ({playlistItemCounts[pl.id] ?? 0})
-                    </span>
-                  </button>
-                  <PlaylistActionMenu
-                    playlistName={pl.name}
-                    active={active}
-                    onEdit={() => {
-                      setEditingPlaylist(pl)
-                      setPlaylistDialogOpen(true)
-                    }}
-                    onDelete={() => setDeletingPlaylist(pl)}
-                  />
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </div>
+      {/* Merged Search + Category, App, Format & Playlist Dropdown Filter Bar */}
+      <WatchLaterFilters
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        selectedCategory={selectedCategory}
+        onCategoryChange={(val) => {
+          setSelectedCategory(val)
+          setSelectedPlaylistId('all')
+        }}
+        categories={categories}
+        platformFilter={platformFilter}
+        onPlatformChange={setPlatformFilter}
+        formatFilter={formatFilter}
+        onFormatChange={setFormatFilter}
+        visiblePlaylists={visiblePlaylists}
+        selectedPlaylistId={selectedPlaylistId}
+        onPlaylistChange={setSelectedPlaylistId}
+        playlistItemCounts={playlistItemCounts}
+        selectedPlaylist={
+          selectedPlaylistId !== 'all'
+            ? playlistMap.get(selectedPlaylistId)
+            : undefined
+        }
+        onEditPlaylist={(pl) => {
+          setEditingPlaylist(pl)
+          setPlaylistDialogOpen(true)
+        }}
+        onDeletePlaylist={setDeletingPlaylist}
+      />
 
       {/* Cards Grid */}
       {filteredItems.length === 0 ? (

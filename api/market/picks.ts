@@ -9,11 +9,20 @@ import {
   type ApiRequest,
 } from './_shared.js'
 
+const pickSideEnum = z
+  .string()
+  .trim()
+  .transform((v) => v.toLowerCase())
+  .pipe(z.enum(['buy', 'long', 'short', 'sell']))
+
 const pickSchema = z.object({
   rank: z.number().int().min(1).max(15),
   symbol: z.string().trim().min(1).max(32),
   name: z.string().trim().min(1).max(120),
   sector: z.string().trim().max(60).optional(),
+  side: pickSideEnum.optional(),
+  direction: pickSideEnum.optional(),
+  action: pickSideEnum.optional(),
   current_price: z.number().finite().nonnegative(),
   price_time: z.string().datetime({ offset: true }),
   reason: z.string().trim().min(1).max(280),
@@ -76,31 +85,37 @@ export default async function handler(req: ApiRequest, res: ServerResponse) {
   const { date, market_context, picks } = parsed.data
   const nowIso = new Date().toISOString()
 
-  const rows = picks.map((p) => ({
-    date,
-    rank: p.rank,
-    symbol: p.symbol.toUpperCase(),
-    name: p.name,
-    sector: p.sector ?? null,
-    current_price: p.current_price,
-    price_time: p.price_time,
-    reason: p.reason,
-    buy_low: p.buy_low,
-    buy_high: p.buy_high,
-    target_low: p.target_low,
-    target_high: p.target_high,
-    stop_loss: p.stop_loss,
-    risk_reward: p.risk_reward,
-    conviction: p.conviction,
-    chase_warning: p.chase_warning,
-    gap_pct: p.gap_pct ?? null,
-    volume_multiple: p.volume_multiple ?? null,
-    status: p.status,
-    exit_price: p.exit_price ?? null,
-    result_pct: p.result_pct ?? null,
-    market_context: market_context ?? null,
-    updated_at: nowIso,
-  }))
+  const rows = picks.map((p) => {
+    const rawSide = p.side ?? p.direction ?? p.action ?? 'long'
+    const normalizedSide =
+      rawSide === 'short' || rawSide === 'sell' ? 'short' : 'long'
+    return {
+      date,
+      rank: p.rank,
+      symbol: p.symbol.toUpperCase(),
+      name: p.name,
+      sector: p.sector ?? null,
+      side: normalizedSide,
+      current_price: p.current_price,
+      price_time: p.price_time,
+      reason: p.reason,
+      buy_low: p.buy_low,
+      buy_high: p.buy_high,
+      target_low: p.target_low,
+      target_high: p.target_high,
+      stop_loss: p.stop_loss,
+      risk_reward: p.risk_reward,
+      conviction: p.conviction,
+      chase_warning: p.chase_warning,
+      gap_pct: p.gap_pct ?? null,
+      volume_multiple: p.volume_multiple ?? null,
+      status: p.status,
+      exit_price: p.exit_price ?? null,
+      result_pct: p.result_pct ?? null,
+      market_context: market_context ?? null,
+      updated_at: nowIso,
+    }
+  })
 
   const { error } = await supabase
     .from('market_picks')

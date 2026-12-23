@@ -116,6 +116,7 @@ export const habitSchema = z.object({
   fullTarget: z.string().trim().min(1, 'Full target is required').max(80),
   liteTarget: z.string().trim().min(1, 'Lite target is required').max(80),
   timeOfDay: z.enum(['morning', 'afternoon', 'evening', 'anytime']),
+  illustration: z.string().trim().max(32).optional(),
 })
 
 export type HabitInput = z.infer<typeof habitSchema>

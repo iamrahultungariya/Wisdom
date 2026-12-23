@@ -4,7 +4,6 @@ export type AppModule =
   | 'schedule'
   | 'habits'
   | 'calendar'
-  | 'posts'
   | 'watch_later'
   | 'money'
   | 'market'
@@ -195,6 +194,7 @@ export interface Habit {
   fullTarget: string
   liteTarget: string
   timeOfDay: HabitTimeOfDay
+  illustration?: string
   archived?: boolean
   createdAt: number
   updatedAt: number

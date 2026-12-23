@@ -89,6 +89,13 @@ export const useAppStore = create<AppUIState>()(
     }),
     {
       name: 'wisdom-ui-state',
+      version: 2,
+      migrate: (persistedState: unknown) => {
+        const s = (persistedState ?? {}) as Record<string, unknown>
+        if (s.activeModule === 'habits') s.activeModule = 'schedule'
+        if (s.activeModule === 'posts') s.activeModule = 'home'
+        return s
+      },
       partialize: (state) => ({
         activeModule: state.activeModule,
         accountFilter: state.accountFilter,

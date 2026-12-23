@@ -75,14 +75,12 @@ export function ProfileView({
       tx,
       schedule,
       plans,
-      posts,
     ] = await Promise.all([
       db.manifestEntries.filter((e) => !e.archivedAt).count(),
       db.affirmations.count(),
       db.transactions.count(),
       db.scheduleBlocks.count(),
       db.calendarPlans.count(),
-      db.posts.count(),
     ])
     return {
       manifestEntries,
@@ -90,7 +88,6 @@ export function ProfileView({
       tx,
       schedule,
       plans,
-      posts,
     }
   }, [])
 
@@ -377,7 +374,6 @@ export function ProfileView({
               { label: 'Affirmations', count: localCounts.affirmations },
               { label: 'Schedule', count: localCounts.schedule },
               { label: 'Plans', count: localCounts.plans },
-              { label: 'Posts', count: localCounts.posts },
               { label: 'Ledger', count: localCounts.tx },
             ].map((item) => (
               <div
