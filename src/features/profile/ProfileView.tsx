@@ -69,13 +69,11 @@ export function ProfileView({
   }, [])
 
   const localCounts = useLiveQuery(async () => {
-    const [tx, watchLater, bhakti] = await Promise.all([
-      db.transactions.count(),
+    const [watchLater, bhakti] = await Promise.all([
       db.watchLaterItems.count(),
       db.bhaktiNotebooks.count(),
     ])
     return {
-      tx,
       watchLater,
       bhakti,
     }
@@ -358,9 +356,8 @@ export function ProfileView({
         </div>
 
         {localCounts && (
-          <div className="grid grid-cols-3 gap-2.5 pt-2">
+          <div className="grid grid-cols-2 gap-2.5 pt-2">
             {[
-              { label: 'Ledger', count: localCounts.tx },
               { label: 'Watch Later', count: localCounts.watchLater },
               { label: 'Bhakti', count: localCounts.bhakti },
             ].map((item) => (

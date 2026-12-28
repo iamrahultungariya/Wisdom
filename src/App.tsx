@@ -4,6 +4,7 @@ import { lazy, memo, Suspense, useCallback, useEffect, useState } from 'react'
 import { Toaster } from 'sonner'
 import { AppShell } from './components/layout/AppShell'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
+import { SunsetNoticeDialog } from './components/ui/SunsetNoticeDialog'
 import { useAuth } from './features/auth/useAuth'
 import { useAppStore } from './store/useAppStore'
 
@@ -14,9 +15,6 @@ const BhaktiView = lazy(() =>
   import('./features/bhakti/BhaktiView').then((m) => ({
     default: m.BhaktiView,
   })),
-)
-const MoneyView = lazy(() =>
-  import('./features/money/MoneyView').then((m) => ({ default: m.MoneyView })),
 )
 const ProfileView = lazy(() =>
   import('./features/profile/ProfileView').then((m) => ({
@@ -86,8 +84,6 @@ const ActiveWorkspace = memo(function ActiveWorkspace({
           onConsumeShare={onConsumeShare}
         />
       )
-    case 'money':
-      return <MoneyView />
     case 'bhakti':
       return <BhaktiView />
     case 'profile':
@@ -229,6 +225,7 @@ export function App() {
                 </Suspense>
               </AppShell>
             )}
+            <SunsetNoticeDialog />
             <Toaster
               theme={isDark ? 'dark' : 'light'}
               position="bottom-right"

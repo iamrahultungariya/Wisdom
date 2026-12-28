@@ -6,19 +6,17 @@ import {
   BhaktiIcon,
   BookmarkIcon,
   HomeIcon,
-  MoneyIcon,
   PlayIcon,
   SearchIcon,
   UserIcon,
 } from '../icons/Icons'
 import { db } from '../../db/dexie'
-import { formatPaise } from '../../lib/money'
 import { useAppStore } from '../../store/useAppStore'
 import type { AppModule } from '../../types/domain'
 
 interface CommandItem {
   id: string
-  group: 'Navigate' | 'Watch Later' | 'Money'
+  group: 'Navigate' | 'Watch Later'
   label: string
   subtitle?: string
   keywords?: string
@@ -48,12 +46,6 @@ const MODULE_COMMANDS: Array<{
     label: 'Watch Later',
     subtitle: 'Saved videos, playlists & notes',
     Icon: BookmarkIcon,
-  },
-  {
-    module: 'money',
-    label: 'Money',
-    subtitle: 'Manual ledger & balances',
-    Icon: MoneyIcon,
   },
   {
     module: 'bhakti',
@@ -112,11 +104,6 @@ function CommandPaletteBody({
     [],
     [],
   )
-  const transactions = useLiveQuery(
-    () => db.transactions.orderBy('createdAt').reverse().limit(25).toArray(),
-    [],
-    [],
-  )
 
   const allItems = useMemo<CommandItem[]>(() => {
     const list: CommandItem[] = []
@@ -151,27 +138,11 @@ function CommandPaletteBody({
       })
     }
 
-    for (const tx of transactions) {
-      list.push({
-        id: `tx-${tx.id}`,
-        group: 'Money',
-        label: tx.note,
-        subtitle: `${tx.type === 'credit' ? '+' : '-'}${formatPaise(tx.amountInPaise)} · ${tx.category} · ${tx.date}`,
-        keywords: tx.category,
-        Icon: MoneyIcon,
-        onSelect: () => {
-          setActiveModule('money')
-          onOpenChange(false)
-        },
-      })
-    }
-
     return list
   }, [
     onOpenChange,
     setActiveModule,
     setPendingWatchLaterPlayId,
-    transactions,
     watchLaterItems,
   ])
 
@@ -219,7 +190,7 @@ function CommandPaletteBody({
                   Command Palette
                 </RadixDialog.Title>
                 <RadixDialog.Description className="sr-only">
-                  Search modules, watch later videos, and transactions.
+                  Search modules and watch later videos.
                 </RadixDialog.Description>
 
                 {/* Search Header */}

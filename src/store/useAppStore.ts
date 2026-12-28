@@ -1,9 +1,5 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type {
-  CategoryIconId,
-  MoneyCategoryItem,
-} from '../features/money/categoryIcons'
 import type { AccountKind, AppModule } from '../types/domain'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
@@ -14,7 +10,6 @@ interface AppUIState {
   accountFilter: AccountKind | 'all'
   pendingWatchLaterPlayId: string | null
   pendingLinkedPlan: { id: string; title: string; date: string } | null
-  customMoneyCategories: MoneyCategoryItem[]
   theme: ThemeMode
   setActiveModule: (module: AppModule) => void
   setSelectedDate: (isoDate: string) => void
@@ -23,8 +18,6 @@ interface AppUIState {
   setPendingLinkedPlan: (
     plan: { id: string; title: string; date: string } | null,
   ) => void
-  addCustomMoneyCategory: (name: string, icon: CategoryIconId) => MoneyCategoryItem
-  deleteCustomMoneyCategory: (id: string) => void
   setTheme: (theme: ThemeMode) => void
 }
 
@@ -44,7 +37,6 @@ export const useAppStore = create<AppUIState>()(
       accountFilter: 'all',
       pendingWatchLaterPlayId: null,
       pendingLinkedPlan: null,
-      customMoneyCategories: [],
       theme: 'light',
 
       setActiveModule: (module) => set({ activeModule: module }),
@@ -53,43 +45,10 @@ export const useAppStore = create<AppUIState>()(
       setPendingWatchLaterPlayId: (id) => set({ pendingWatchLaterPlayId: id }),
       setPendingLinkedPlan: (plan) => set({ pendingLinkedPlan: plan }),
       setTheme: (theme) => set({ theme }),
-      addCustomMoneyCategory: (name, icon) => {
-        const trimmed = name.trim()
-        const newCat: MoneyCategoryItem = {
-          id: `custom-${crypto.randomUUID()}`,
-          name: trimmed,
-          icon,
-          builtIn: false,
-        }
-        set((state) => {
-          const exists = state.customMoneyCategories.some(
-            (c) => c.name.trim().toLowerCase() === trimmed.toLowerCase(),
-          )
-          if (exists) {
-            return {
-              customMoneyCategories: state.customMoneyCategories.map((c) =>
-                c.name.trim().toLowerCase() === trimmed.toLowerCase()
-                  ? { ...c, name: trimmed, icon }
-                  : c,
-              ),
-            }
-          }
-          return {
-            customMoneyCategories: [...state.customMoneyCategories, newCat],
-          }
-        })
-        return newCat
-      },
-      deleteCustomMoneyCategory: (id) =>
-        set((state) => ({
-          customMoneyCategories: state.customMoneyCategories.filter(
-            (c) => c.id !== id,
-          ),
-        })),
     }),
     {
       name: 'wisdom-ui-state',
-      version: 3,
+      version: 4,
       migrate: (persistedState: unknown) => {
         const s = (persistedState ?? {}) as Record<string, unknown>
         const removed = new Set([
@@ -98,6 +57,7 @@ export const useAppStore = create<AppUIState>()(
           'calendar',
           'manifest',
           'market',
+          'money',
           'posts',
         ])
         if (typeof s.activeModule === 'string' && removed.has(s.activeModule)) {
@@ -108,7 +68,6 @@ export const useAppStore = create<AppUIState>()(
       partialize: (state) => ({
         activeModule: state.activeModule,
         accountFilter: state.accountFilter,
-        customMoneyCategories: state.customMoneyCategories,
         theme: state.theme,
       }),
     },

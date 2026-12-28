@@ -2,15 +2,6 @@ import { z } from 'zod'
 
 const isoDateRegex = /^\d{4}-\d{2}-\d{2}$/
 
-export const moneyEntrySchema = z.object({
-  type: z.enum(['credit', 'debit']),
-  amountInPaise: z.number().int().positive('Amount must be greater than zero'),
-  account: z.enum(['bank', 'cash']),
-  note: z.string().trim().min(1, 'Short note is required').max(140),
-  category: z.string().trim().min(1).max(40),
-  date: z.string().regex(isoDateRegex, 'Invalid date format (YYYY-MM-DD)'),
-})
-
 export const postEntrySchema = z.object({
   title: z.string().trim().min(1, 'Post title is required').max(160),
   content: z.string().trim().max(10000),
@@ -40,7 +31,6 @@ export const socialAccountSchema = z.object({
   postsCount: z.string().trim().max(40).optional(),
 })
 
-export type MoneyEntryInput = z.infer<typeof moneyEntrySchema>
 export type PostEntryInput = z.infer<typeof postEntrySchema>
 export type SocialAccountInput = z.infer<typeof socialAccountSchema>
 

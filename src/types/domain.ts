@@ -1,12 +1,10 @@
 export type AppModule =
   | 'home'
   | 'watch_later'
-  | 'money'
   | 'bhakti'
   | 'profile'
 
 export type EntryKind =
-  | 'money'
   | 'post'
   | 'watch_later'
 

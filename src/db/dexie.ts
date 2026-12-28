@@ -2,8 +2,6 @@ import Dexie, { type EntityTable } from 'dexie'
 import type {
   BhaktiNotebook,
   MediaBlobRecord,
-  MoneyCategoryRecord,
-  MoneyTransaction,
   PostItem,
   SocialAccount,
   WatchLaterItem,
@@ -11,8 +9,6 @@ import type {
 } from '../types/domain'
 
 export type SyncTableName =
-  | 'transactions'
-  | 'money_categories'
   | 'social_accounts'
   | 'posts'
   | 'watch_later_playlists'
@@ -27,8 +23,6 @@ export interface DeletedRecord {
 }
 
 class WisdomDatabase extends Dexie {
-  transactions!: EntityTable<MoneyTransaction, 'id'>
-  moneyCategories!: EntityTable<MoneyCategoryRecord, 'id'>
   socialAccounts!: EntityTable<SocialAccount, 'id'>
   posts!: EntityTable<PostItem, 'id'>
   watchLaterPlaylists!: EntityTable<WatchLaterPlaylist, 'id'>
@@ -159,6 +153,10 @@ class WisdomDatabase extends Dexie {
       calendarPlans: null,
       manifestEntries: null,
       affirmations: null,
+    })
+    this.version(10).stores({
+      transactions: null,
+      moneyCategories: null,
     })
   }
 }

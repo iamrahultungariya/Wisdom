@@ -5,13 +5,11 @@ import { useMemo, useState } from 'react'
 import {
   BhaktiIcon,
   BookmarkIcon,
-  MoneyIcon,
   RefreshIcon,
 } from '../../components/icons/Icons'
 import { Button } from '../../components/ui/Button'
 import { Select } from '../../components/ui/Select'
 import { db } from '../../db/dexie'
-import { formatPaise } from '../../lib/money'
 import { useAppStore } from '../../store/useAppStore'
 import {
   QUOTE_CATEGORIES,
@@ -32,7 +30,6 @@ function getGreeting(hour: number): string {
 export function HomeView({ user }: HomeViewProps) {
   const setActiveModule = useAppStore((s) => s.setActiveModule)
   const [todayDisplay] = useState(() => format(new Date(), 'EEEE, d MMMM yyyy'))
-  const [monthPrefix] = useState(() => format(new Date(), 'yyyy-MM'))
   const [greeting] = useState(() => getGreeting(new Date().getHours()))
 
   const firstName =
@@ -47,7 +44,6 @@ export function HomeView({ user }: HomeViewProps) {
   )
   const [isRefreshing, setIsRefreshing] = useState(false)
 
-  const transactions = useLiveQuery(() => db.transactions.toArray(), [], [])
   const watchLaterCount = useLiveQuery(
     () => db.watchLaterItems.filter((i) => !i.watched).count(),
     [],
@@ -88,25 +84,6 @@ export function HomeView({ user }: HomeViewProps) {
     setQuoteIndex(0)
   }
 
-  const moneySnapshot = useMemo(() => {
-    let incomePaise = 0
-    let expensePaise = 0
-    for (const tx of transactions) {
-      if (!tx.date.startsWith(monthPrefix)) continue
-      if (tx.type === 'credit') incomePaise += tx.amountInPaise
-      else if (tx.type === 'debit') expensePaise += tx.amountInPaise
-    }
-    const recent = [...transactions]
-      .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)
-      .slice(0, 3)
-    return {
-      incomePaise,
-      expensePaise,
-      netPaise: incomePaise - expensePaise,
-      recent,
-    }
-  }, [transactions, monthPrefix])
-
   return (
     <div className="space-y-6 pb-8">
       {/* Header */}
@@ -133,9 +110,10 @@ export function HomeView({ user }: HomeViewProps) {
           <Button
             variant="primary"
             size="sm"
-            onClick={() => setActiveModule('money')}
+            onClick={() => setActiveModule('watch_later')}
           >
-            + Log Money
+            <BookmarkIcon size={14} />
+            Watch Later
           </Button>
         </div>
       </div>
@@ -208,134 +186,49 @@ export function HomeView({ user }: HomeViewProps) {
         </div>
       </section>
 
-      {/* Hub Cards */}
-      <div className="grid gap-4 md:grid-cols-2">
-        {/* 1. Money Snapshot */}
-        <section className="surface-specular flex flex-col justify-between rounded-2xl border border-[#DADDD8] bg-[#EEF0F2] p-4 sm:p-5">
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#DADDD8] bg-[#FAFAFF] text-[#1C1C1C]">
-                  <MoneyIcon size={14} />
-                </span>
-                <div>
-                  <h2 className="text-sm font-semibold text-[#1C1C1C]">
-                    Money Snapshot
-                  </h2>
-                  <p className="text-[11px] text-[#575754]">This month</p>
-                </div>
+      {/* Quick Access */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <button
+          type="button"
+          onClick={() => setActiveModule('watch_later')}
+          className="surface-specular flex w-full items-center justify-between gap-3 rounded-2xl border border-[#DADDD8] bg-[#EEF0F2] p-5 text-left transition hover:bg-[#ECEBE4] cursor-pointer"
+        >
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#DADDD8] bg-[#FAFAFF] text-[#1C1C1C]">
+              <BookmarkIcon size={16} />
+            </span>
+            <div>
+              <div className="text-sm font-semibold text-[#1C1C1C]">
+                Watch Later
               </div>
-              <button
-                type="button"
-                onClick={() => setActiveModule('money')}
-                className="text-xs font-medium text-[#1D4ED8] hover:underline"
-              >
-                Open →
-              </button>
-            </div>
-
-            <div className="mt-3.5 grid grid-cols-3 gap-2">
-              <div className="rounded-xl border border-[#DADDD8] bg-[#FAFAFF] p-2.5">
-                <div className="text-[10px] uppercase tracking-wider text-[#575754]">
-                  Income
-                </div>
-                <div className="mt-0.5 text-xs font-semibold text-[#15803D]">
-                  {formatPaise(moneySnapshot.incomePaise)}
-                </div>
-              </div>
-              <div className="rounded-xl border border-[#DADDD8] bg-[#FAFAFF] p-2.5">
-                <div className="text-[10px] uppercase tracking-wider text-[#575754]">
-                  Expense
-                </div>
-                <div className="mt-0.5 text-xs font-semibold text-[#BE123C]">
-                  {formatPaise(moneySnapshot.expensePaise)}
-                </div>
-              </div>
-              <div className="rounded-xl border border-[#DADDD8] bg-[#FAFAFF] p-2.5">
-                <div className="text-[10px] uppercase tracking-wider text-[#575754]">
-                  Net
-                </div>
-                <div className="mt-0.5 text-xs font-semibold text-[#1C1C1C]">
-                  {formatPaise(moneySnapshot.netPaise)}
-                </div>
+              <div className="text-xs text-[#575754]">
+                {watchLaterCount} unwatched {watchLaterCount === 1 ? 'item' : 'items'}
               </div>
             </div>
-
-            {moneySnapshot.recent.length > 0 && (
-              <div className="mt-2.5 space-y-1.5">
-                {moneySnapshot.recent.map((tx) => (
-                  <div
-                    key={tx.id}
-                    className="flex items-center justify-between rounded-lg border border-[#DADDD8] bg-[#FAFAFF] px-3 py-1.5 text-xs"
-                  >
-                    <span className="truncate text-[#1C1C1C]">
-                      {tx.note || tx.category}
-                    </span>
-                    <span
-                      className={`shrink-0 font-medium ${
-                        tx.type === 'credit' ? 'text-[#15803D]' : 'text-[#BE123C]'
-                      }`}
-                    >
-                      {tx.type === 'credit' ? '+' : '-'}
-                      {formatPaise(tx.amountInPaise)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
-        </section>
+          <span className="text-xs font-medium text-[#1D4ED8]">Open →</span>
+        </button>
 
-        {/* 2. Quick Access: Watch Later & Bhakti */}
-        <section className="surface-specular flex flex-col justify-between rounded-2xl border border-[#DADDD8] bg-[#EEF0F2] p-4 sm:p-5">
-          <div className="space-y-3">
-            <h2 className="text-sm font-semibold text-[#1C1C1C]">
-              Quick Access
-            </h2>
-
-            <button
-              type="button"
-              onClick={() => setActiveModule('watch_later')}
-              className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#DADDD8] bg-[#FAFAFF] p-3.5 text-left transition hover:bg-[#ECEBE4] cursor-pointer"
-            >
-              <div className="flex items-center gap-3">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#DADDD8] bg-[#EEF0F2] text-[#1C1C1C]">
-                  <BookmarkIcon size={15} />
-                </span>
-                <div>
-                  <div className="text-xs font-semibold text-[#1C1C1C]">
-                    Watch Later
-                  </div>
-                  <div className="text-[11px] text-[#575754]">
-                    {watchLaterCount} unwatched {watchLaterCount === 1 ? 'item' : 'items'}
-                  </div>
-                </div>
+        <button
+          type="button"
+          onClick={() => setActiveModule('bhakti')}
+          className="surface-specular flex w-full items-center justify-between gap-3 rounded-2xl border border-[#DADDD8] bg-[#EEF0F2] p-5 text-left transition hover:bg-[#ECEBE4] cursor-pointer"
+        >
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#DADDD8] bg-[#FAFAFF] text-[#1C1C1C]">
+              <BhaktiIcon size={16} />
+            </span>
+            <div>
+              <div className="text-sm font-semibold text-[#1C1C1C]">
+                Bhakti Naam Jap
               </div>
-              <span className="text-xs font-medium text-[#1D4ED8]">Open →</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveModule('bhakti')}
-              className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#DADDD8] bg-[#FAFAFF] p-3.5 text-left transition hover:bg-[#ECEBE4] cursor-pointer"
-            >
-              <div className="flex items-center gap-3">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#DADDD8] bg-[#EEF0F2] text-[#1C1C1C]">
-                  <BhaktiIcon size={15} />
-                </span>
-                <div>
-                  <div className="text-xs font-semibold text-[#1C1C1C]">
-                    Bhakti Naam Jap
-                  </div>
-                  <div className="text-[11px] text-[#575754]">
-                    {bhaktiCount} {bhaktiCount === 1 ? 'notebook' : 'notebooks'}
-                  </div>
-                </div>
+              <div className="text-xs text-[#575754]">
+                {bhaktiCount} {bhaktiCount === 1 ? 'notebook' : 'notebooks'}
               </div>
-              <span className="text-xs font-medium text-[#1D4ED8]">Open →</span>
-            </button>
+            </div>
           </div>
-        </section>
+          <span className="text-xs font-medium text-[#1D4ED8]">Open →</span>
+        </button>
       </div>
     </div>
   )

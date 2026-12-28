@@ -191,14 +191,12 @@ async function runBackgroundSync(): Promise<void> {
     appDb = await openDb(APP_DB_NAME)
 
     const [
-      txLocal,
       socialLocal,
       postsLocal,
       wlPlaylistsLocal,
       wlItemsLocal,
       tombstones,
     ] = await Promise.all([
-      readAllStore<Record<string, unknown>>(appDb, 'transactions'),
       readAllStore<Record<string, unknown>>(appDb, 'socialAccounts'),
       readAllStore<Record<string, unknown>>(appDb, 'posts'),
       readAllStore<Record<string, unknown>>(appDb, 'watchLaterPlaylists'),
@@ -216,24 +214,6 @@ async function runBackgroundSync(): Promise<void> {
     const uid = auth.userId
 
     const results = await Promise.all([
-      pushTableRows(
-        auth,
-        'transactions',
-        txLocal.filter(isDirty).map((item) => ({
-          id: item.id,
-          user_id: uid,
-          type: item.type,
-          amount_in_paise: item.amountInPaise,
-          account: item.account,
-          note: item.note,
-          category: item.category,
-          date: item.date,
-          linked_plan_id: item.linkedPlanId ?? null,
-          created_at: item.createdAt,
-          updated_at: item.updatedAt ?? item.createdAt,
-          deleted_at: null,
-        })),
-      ),
       pushTableRows(
         auth,
         'social_accounts',

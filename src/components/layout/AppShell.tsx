@@ -9,7 +9,6 @@ import {
   BhaktiIcon,
   BookmarkIcon,
   HomeIcon,
-  MoneyIcon,
   MoonIcon,
   RefreshIcon,
   SearchIcon,
@@ -31,7 +30,6 @@ const NAV_ITEMS: Array<{
   Icon: typeof HomeIcon
 }> = [
   { id: 'home', label: 'Home', Icon: HomeIcon },
-  { id: 'money', label: 'Money', Icon: MoneyIcon },
   { id: 'bhakti', label: 'Bhakti', Icon: BhaktiIcon },
   { id: 'watch_later', label: 'Watch Later', Icon: BookmarkIcon },
 ]
@@ -303,7 +301,7 @@ export function AppShell({
         aria-label="Mobile navigation"
         className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[#DADDD8] bg-[#FAFAFF]/95 backdrop-blur-xs px-2 py-1.5"
       >
-        <div className="grid grid-cols-4 gap-1">
+        <div className="grid grid-cols-3 gap-1">
           {NAV_ITEMS.map(({ id, label, Icon }) => {
             const isActive = activeModule === id
             return (

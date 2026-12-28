@@ -7,8 +7,6 @@ import {
   registerBackgroundSync,
 } from '../lib/swAuthBridge'
 import type {
-  MoneyCategoryRecord,
-  MoneyTransaction,
   PostItem,
   SocialAccount,
   WatchLaterItem,
@@ -67,31 +65,6 @@ function getLastSyncedAt(userId: string): number {
 function setLastSyncedAt(userId: string, ts: number) {
   localStorage.setItem(`${LAST_SYNC_KEY_PREFIX}${userId}`, String(ts))
   void mirrorLastSyncedAtForSw(userId, ts)
-}
-
-function mapRemoteTransaction(r: Record<string, unknown>): MoneyTransaction {
-  return {
-    id: String(r.id),
-    type: r.type as MoneyTransaction['type'],
-    amountInPaise: Number(r.amount_in_paise),
-    account: r.account as MoneyTransaction['account'],
-    note: String(r.note),
-    category: String(r.category),
-    date: String(r.date),
-    linkedPlanId: r.linked_plan_id ? String(r.linked_plan_id) : undefined,
-    createdAt: Number(r.created_at),
-    updatedAt: r.updated_at ? Number(r.updated_at) : Number(r.created_at),
-  }
-}
-
-function mapRemoteMoneyCategory(r: Record<string, unknown>): MoneyCategoryRecord {
-  return {
-    id: String(r.id),
-    name: String(r.name),
-    icon: String(r.icon),
-    createdAt: Number(r.created_at),
-    updatedAt: r.updated_at ? Number(r.updated_at) : Number(r.created_at),
-  }
 }
 
 function mapRemoteSocialAccount(r: Record<string, unknown>): SocialAccount {
@@ -179,8 +152,6 @@ export function attachDexieSyncHooks() {
   const registerTableHooks = <T extends { id: string; updatedAt?: number }>(
     tableName: SyncTableName,
     table:
-      | typeof db.transactions
-      | typeof db.moneyCategories
       | typeof db.socialAccounts
       | typeof db.posts
       | typeof db.watchLaterPlaylists
@@ -225,8 +196,6 @@ export function attachDexieSyncHooks() {
     })
   }
 
-  registerTableHooks('transactions', db.transactions)
-  registerTableHooks('money_categories', db.moneyCategories)
   registerTableHooks('social_accounts', db.socialAccounts)
   registerTableHooks('posts', db.posts)
   registerTableHooks('watch_later_playlists', db.watchLaterPlaylists)
@@ -270,12 +239,6 @@ async function applyRealtimeChange(
     }
 
     switch (tableName) {
-      case 'transactions':
-        await applySingle(db.transactions, mapRemoteTransaction)
-        break
-      case 'money_categories':
-        await applySingle(db.moneyCategories, mapRemoteMoneyCategory)
-        break
       case 'social_accounts':
         await applySingle(db.socialAccounts, mapRemoteSocialAccount)
         break
@@ -303,8 +266,6 @@ export function startRealtimeSync(userId: string) {
   activeRealtimeUserId = userId
 
   const tables: SyncTableName[] = [
-    'transactions',
-    'money_categories',
     'social_accounts',
     'posts',
     'watch_later_playlists',
@@ -386,8 +347,6 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
         await db.transaction(
           'rw',
           [
-            db.transactions,
-            db.moneyCategories,
             db.socialAccounts,
             db.posts,
             db.watchLaterPlaylists,
@@ -395,8 +354,6 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
             db.deletedRecords,
           ],
           async () => {
-            await db.transactions.clear()
-            await db.moneyCategories.clear()
             await db.socialAccounts.clear()
             await db.posts.clear()
             await db.watchLaterPlaylists.clear()
@@ -464,15 +421,11 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
     }
 
     const [
-      txRemote,
-      moneyCategoriesRemote,
       socialRemote,
       postsRemote,
       watchLaterPlaylistsRemote,
       watchLaterItemsRemote,
     ] = await Promise.all([
-      buildPullQuery('transactions'),
-      buildPullQuery('money_categories'),
       buildPullQuery('social_accounts'),
       buildPullQuery('posts'),
       buildPullQuery('watch_later_playlists'),
@@ -480,8 +433,6 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
     ])
 
     const pullErr =
-      txRemote.error ??
-      moneyCategoriesRemote.error ??
       socialRemote.error ??
       postsRemote.error ??
       watchLaterPlaylistsRemote.error ??
@@ -508,8 +459,6 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
       await db.transaction(
         'rw',
         [
-          db.transactions,
-          db.moneyCategories,
           db.socialAccounts,
           db.posts,
           db.watchLaterPlaylists,
@@ -562,13 +511,6 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
             if (toDelete.length > 0) await table.bulkDelete(toDelete)
           }
 
-          await applyRows('transactions', txRemote.data, db.transactions, mapRemoteTransaction)
-          await applyRows(
-            'money_categories',
-            moneyCategoriesRemote.data,
-            db.moneyCategories,
-            mapRemoteMoneyCategory,
-          )
           await applyRows(
             'social_accounts',
             socialRemote.data,
@@ -605,27 +547,17 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
     }
 
     const [
-      txLocal,
-      moneyCategoriesLocal,
       socialLocal,
       postsLocal,
       watchLaterPlaylistsLocal,
       watchLaterItemsLocal,
     ] = await Promise.all([
-      db.transactions.toArray(),
-      db.moneyCategories.toArray(),
       db.socialAccounts.toArray(),
       db.posts.toArray(),
       db.watchLaterPlaylists.toArray(),
       db.watchLaterItems.toArray(),
     ])
 
-    const dirtyTx = txLocal.filter((r) =>
-      isDirtyLocal('transactions', r.id, r.updatedAt ?? r.createdAt),
-    )
-    const dirtyMoneyCategories = moneyCategoriesLocal.filter((r) =>
-      isDirtyLocal('money_categories', r.id, r.updatedAt),
-    )
     const dirtySocial = socialLocal.filter((r) =>
       isDirtyLocal('social_accounts', r.id, r.updatedAt),
     )
@@ -640,37 +572,6 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
     )
 
     const upsertResults = await Promise.all([
-      dirtyTx.length > 0
-        ? supabase.from('transactions').upsert(
-            dirtyTx.map((item) => ({
-              id: item.id,
-              user_id: userId,
-              type: item.type,
-              amount_in_paise: item.amountInPaise,
-              account: item.account,
-              note: item.note,
-              category: item.category,
-              date: item.date,
-              linked_plan_id: item.linkedPlanId ?? null,
-              created_at: item.createdAt,
-              updated_at: item.updatedAt ?? item.createdAt,
-              deleted_at: null,
-            })),
-          )
-        : Promise.resolve({ error: null }),
-      dirtyMoneyCategories.length > 0
-        ? supabase.from('money_categories').upsert(
-            dirtyMoneyCategories.map((item) => ({
-              id: item.id,
-              user_id: userId,
-              name: item.name,
-              icon: item.icon,
-              created_at: item.createdAt,
-              updated_at: item.updatedAt,
-              deleted_at: null,
-            })),
-          )
-        : Promise.resolve({ error: null }),
       dirtySocial.length > 0
         ? supabase.from('social_accounts').upsert(
             dirtySocial.map((item) => ({

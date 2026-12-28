@@ -16,9 +16,25 @@ import {
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
-import { formatPaise } from '../../lib/money'
 import { isSupabaseConfigured } from '../../lib/supabase'
-import type { EntryKind } from '../../types/domain'
+
+type PreviewEntryKind = 'money' | 'post' | 'watch_later'
+
+function formatPaise(
+  paise: number,
+  options?: { sign?: 'credit' | 'debit'; compact?: boolean },
+): string {
+  const prefix =
+    options?.sign === 'credit' ? '+' : options?.sign === 'debit' ? '-' : ''
+  return (
+    prefix +
+    new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      maximumFractionDigits: options?.compact ? 0 : 2,
+    }).format(Math.abs(paise) / 100)
+  )
+}
 
 const SAMPLE_TRANSACTIONS = [
   {
@@ -50,15 +66,14 @@ const SAMPLE_TRANSACTIONS = [
   },
 ]
 
-const ENTRY_TABS: Array<{ id: EntryKind; label: string }> = [
-  { id: 'money', label: 'Money' },
+const ENTRY_TABS: Array<{ id: PreviewEntryKind; label: string }> = [
   { id: 'post', label: 'Post' },
   { id: 'watch_later', label: 'Watch Later' },
 ]
 
 export function DesignPreviewPage() {
   const [entryOpen, setEntryOpen] = useState(false)
-  const [entryTab, setEntryTab] = useState<EntryKind>('money')
+  const [entryTab, setEntryTab] = useState<PreviewEntryKind>('post')
   const [txType, setTxType] = useState<'credit' | 'debit'>('debit')
   const [account, setAccount] = useState<'bank' | 'cash'>('bank')
   const supabaseReady = isSupabaseConfigured()
