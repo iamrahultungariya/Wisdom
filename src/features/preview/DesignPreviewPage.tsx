@@ -52,9 +52,8 @@ const SAMPLE_TRANSACTIONS = [
 
 const ENTRY_TABS: Array<{ id: EntryKind; label: string }> = [
   { id: 'money', label: 'Money' },
-  { id: 'schedule', label: 'Schedule' },
-  { id: 'plan', label: 'Plan' },
   { id: 'post', label: 'Post' },
+  { id: 'watch_later', label: 'Watch Later' },
 ]
 
 export function DesignPreviewPage() {

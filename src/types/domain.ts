@@ -1,19 +1,12 @@
 export type AppModule =
   | 'home'
-  | 'manifest'
-  | 'schedule'
-  | 'habits'
-  | 'calendar'
   | 'watch_later'
   | 'money'
-  | 'market'
   | 'bhakti'
   | 'profile'
 
 export type EntryKind =
   | 'money'
-  | 'schedule'
-  | 'plan'
   | 'post'
   | 'watch_later'
 
@@ -180,80 +173,6 @@ export interface MoneyCategoryRecord {
   id: string
   name: string
   icon: string
-  createdAt: number
-  updatedAt: number
-}
-
-export type HabitTimeOfDay = 'morning' | 'afternoon' | 'evening' | 'anytime'
-
-export type HabitLogLevel = 'full' | 'lite' | 'skip'
-
-export interface Habit {
-  id: string
-  title: string
-  fullTarget: string
-  liteTarget: string
-  timeOfDay: HabitTimeOfDay
-  illustration?: string
-  archived?: boolean
-  createdAt: number
-  updatedAt: number
-}
-
-// ---------------------------------------------------------------------------
-// 02. Manifest — Daily Manifestation Journal
-// ---------------------------------------------------------------------------
-
-export type ManifestMode = 'morning' | 'night' | 'free'
-
-export type ManifestMethod =
-  | 'scripting'
-  | 'gratitude'
-  | 'affirmations'
-  | 'future_self'
-  | 'intention'
-  | 'reflection'
-  | 'free_writing'
-
-export interface ManifestPromptAnswer {
-  id: string
-  question: string
-  answer: string
-}
-
-export interface ManifestEntry {
-  id: string
-  /** ISO date YYYY-MM-DD */
-  date: string
-  mode: ManifestMode
-  method: ManifestMethod
-  prompts: ManifestPromptAnswer[]
-  body: string
-  wordCount: number
-  /** Epoch ms when a Future Self Letter unlocks */
-  unlockAt?: number
-  isLockedLetter?: boolean
-  archivedAt?: number
-  createdAt: number
-  updatedAt: number
-}
-
-export interface AffirmationItem {
-  id: string
-  text: string
-  category: string
-  audioAssetId?: string
-  isFavorite: boolean
-  createdAt: number
-  updatedAt: number
-}
-
-export interface HabitLog {
-  id: string
-  habitId: string
-  date: string
-  level: HabitLogLevel
-  skipReason?: string
   createdAt: number
   updatedAt: number
 }

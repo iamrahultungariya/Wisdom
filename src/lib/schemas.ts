@@ -1,7 +1,6 @@
 import { z } from 'zod'
 
 const isoDateRegex = /^\d{4}-\d{2}-\d{2}$/
-const timeRegex = /^([01]\d|2[0-3]):[0-5]\d$/
 
 export const moneyEntrySchema = z.object({
   type: z.enum(['credit', 'debit']),
@@ -10,28 +9,6 @@ export const moneyEntrySchema = z.object({
   note: z.string().trim().min(1, 'Short note is required').max(140),
   category: z.string().trim().min(1).max(40),
   date: z.string().regex(isoDateRegex, 'Invalid date format (YYYY-MM-DD)'),
-})
-
-export const scheduleEntrySchema = z.object({
-  title: z.string().trim().min(1, 'Task title is required').max(120),
-  date: z.string().regex(isoDateRegex, 'Invalid date format'),
-  startTime: z
-    .string()
-    .regex(timeRegex, 'Enter a valid time with 2-digit minutes (00–59)'),
-  durationMinutes: z.number().int().min(5).max(720).optional(),
-  notes: z.string().trim().max(300).optional(),
-  linkedPlanId: z.string().trim().min(1).optional(),
-  linkedWatchLaterId: z.string().trim().min(1).optional(),
-  linkedPostId: z.string().trim().min(1).optional(),
-})
-
-export const planEntrySchema = z.object({
-  title: z.string().trim().min(1, 'Plan title is required').max(120),
-  date: z.string().regex(isoDateRegex, 'Invalid date format'),
-  kind: z.enum(['event', 'milestone', 'expected_payment']),
-  expectedAmountInPaise: z.number().int().positive().optional(),
-  expectedType: z.enum(['credit', 'debit']).optional(),
-  notes: z.string().trim().max(300).optional(),
 })
 
 export const postEntrySchema = z.object({
@@ -64,8 +41,6 @@ export const socialAccountSchema = z.object({
 })
 
 export type MoneyEntryInput = z.infer<typeof moneyEntrySchema>
-export type ScheduleEntryInput = z.infer<typeof scheduleEntrySchema>
-export type PlanEntryInput = z.infer<typeof planEntrySchema>
 export type PostEntryInput = z.infer<typeof postEntrySchema>
 export type SocialAccountInput = z.infer<typeof socialAccountSchema>
 
@@ -110,13 +85,3 @@ export const bhaktiNotebookSchema = z.object({
 })
 
 export type BhaktiNotebookInput = z.infer<typeof bhaktiNotebookSchema>
-
-export const habitSchema = z.object({
-  title: z.string().trim().min(1, 'Habit title is required').max(80),
-  fullTarget: z.string().trim().min(1, 'Full target is required').max(80),
-  liteTarget: z.string().trim().min(1, 'Lite target is required').max(80),
-  timeOfDay: z.enum(['morning', 'afternoon', 'evening', 'anytime']),
-  illustration: z.string().trim().max(32).optional(),
-})
-
-export type HabitInput = z.infer<typeof habitSchema>

@@ -1,16 +1,10 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type {
-  AffirmationItem,
   BhaktiNotebook,
-  CalendarPlan,
-  Habit,
-  HabitLog,
-  ManifestEntry,
   MediaBlobRecord,
   MoneyCategoryRecord,
   MoneyTransaction,
   PostItem,
-  ScheduleBlock,
   SocialAccount,
   WatchLaterItem,
   WatchLaterPlaylist,
@@ -19,16 +13,10 @@ import type {
 export type SyncTableName =
   | 'transactions'
   | 'money_categories'
-  | 'habits'
-  | 'habit_logs'
-  | 'schedule_blocks'
-  | 'calendar_plans'
   | 'social_accounts'
   | 'posts'
   | 'watch_later_playlists'
   | 'watch_later_items'
-  | 'manifest_entries'
-  | 'affirmations'
 
 export interface DeletedRecord {
   /** Composite key `${table}:${id}` */
@@ -41,10 +29,6 @@ export interface DeletedRecord {
 class WisdomDatabase extends Dexie {
   transactions!: EntityTable<MoneyTransaction, 'id'>
   moneyCategories!: EntityTable<MoneyCategoryRecord, 'id'>
-  habits!: EntityTable<Habit, 'id'>
-  habitLogs!: EntityTable<HabitLog, 'id'>
-  scheduleBlocks!: EntityTable<ScheduleBlock, 'id'>
-  calendarPlans!: EntityTable<CalendarPlan, 'id'>
   socialAccounts!: EntityTable<SocialAccount, 'id'>
   posts!: EntityTable<PostItem, 'id'>
   watchLaterPlaylists!: EntityTable<WatchLaterPlaylist, 'id'>
@@ -52,8 +36,6 @@ class WisdomDatabase extends Dexie {
   bhaktiNotebooks!: EntityTable<BhaktiNotebook, 'notebookId'>
   deletedRecords!: EntityTable<DeletedRecord, 'key'>
   mediaBlobs!: EntityTable<MediaBlobRecord, 'id'>
-  manifestEntries!: EntityTable<ManifestEntry, 'id'>
-  affirmations!: EntityTable<AffirmationItem, 'id'>
 
   constructor() {
     super('wisdom_personal_os')
@@ -169,6 +151,14 @@ class WisdomDatabase extends Dexie {
       visionBoards: null,
       visionNodes: null,
       visionEdges: null,
+    })
+    this.version(9).stores({
+      habits: null,
+      habitLogs: null,
+      scheduleBlocks: null,
+      calendarPlans: null,
+      manifestEntries: null,
+      affirmations: null,
     })
   }
 }

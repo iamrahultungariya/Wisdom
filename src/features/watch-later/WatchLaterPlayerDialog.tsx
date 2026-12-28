@@ -10,7 +10,6 @@ import {
   CloseIcon,
   InstagramIcon,
   PinterestIcon,
-  ScheduleIcon,
   XPlatformIcon,
   YouTubeIcon,
 } from '../../components/icons/Icons'
@@ -36,7 +35,6 @@ interface WatchLaterPlayerDialogProps {
   currentIndex: number
   onSelectIndex: (index: number) => void
   playlistMap: Map<string, WatchLaterPlaylist>
-  onScheduleItem?: (item: WatchLaterItem) => void
 }
 
 export function WatchLaterPlayerDialog({
@@ -46,7 +44,6 @@ export function WatchLaterPlayerDialog({
   currentIndex,
   onSelectIndex,
   playlistMap,
-  onScheduleItem,
 }: WatchLaterPlayerDialogProps) {
   const item = queue[currentIndex] ?? null
   const [noteDraft, setNoteDraft] = useState('')
@@ -460,17 +457,6 @@ export function WatchLaterPlayerDialog({
                             <span>
                               {item.watched ? 'Watched' : 'Mark Watched'}
                             </span>
-                          </Button>
-                        )}
-                        {onScheduleItem && (
-                          <Button
-                            variant="secondary"
-                            size="md"
-                            onClick={() => onScheduleItem(item)}
-                            className="w-full justify-center"
-                          >
-                            <ScheduleIcon size={14} />
-                            <span>Schedule Time-Block</span>
                           </Button>
                         )}
                       </div>

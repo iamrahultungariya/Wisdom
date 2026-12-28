@@ -7,15 +7,9 @@ import {
   registerBackgroundSync,
 } from '../lib/swAuthBridge'
 import type {
-  AffirmationItem,
-  CalendarPlan,
-  Habit,
-  HabitLog,
-  ManifestEntry,
   MoneyCategoryRecord,
   MoneyTransaction,
   PostItem,
-  ScheduleBlock,
   SocialAccount,
   WatchLaterItem,
   WatchLaterPlaylist,
@@ -100,87 +94,6 @@ function mapRemoteMoneyCategory(r: Record<string, unknown>): MoneyCategoryRecord
   }
 }
 
-function mapRemoteHabit(r: Record<string, unknown>): Habit {
-  return {
-    id: String(r.id),
-    title: String(r.title),
-    fullTarget: String(r.full_target),
-    liteTarget: String(r.lite_target),
-    timeOfDay: (r.time_of_day as Habit['timeOfDay']) ?? 'anytime',
-    archived: Boolean(r.archived),
-    createdAt: Number(r.created_at),
-    updatedAt: r.updated_at ? Number(r.updated_at) : Number(r.created_at),
-  }
-}
-
-function mapRemoteHabitLog(r: Record<string, unknown>): HabitLog {
-  return {
-    id: String(r.id),
-    habitId: String(r.habit_id),
-    date: String(r.date),
-    level: r.level as HabitLog['level'],
-    skipReason: r.skip_reason ? String(r.skip_reason) : undefined,
-    createdAt: Number(r.created_at),
-    updatedAt: r.updated_at ? Number(r.updated_at) : Number(r.created_at),
-  }
-}
-
-function mapRemoteSchedule(r: Record<string, unknown>): ScheduleBlock {
-  return {
-    id: String(r.id),
-    title: String(r.title),
-    date: String(r.date),
-    startTime: String(r.start_time),
-    durationMinutes:
-      r.duration_minutes != null ? Number(r.duration_minutes) : undefined,
-    completed: Boolean(r.completed),
-    notes: r.notes ? String(r.notes) : undefined,
-    linkedPlanId: r.linked_plan_id ? String(r.linked_plan_id) : undefined,
-    linkedWatchLaterId: r.linked_watch_later_id
-      ? String(r.linked_watch_later_id)
-      : undefined,
-    linkedPostId: r.linked_post_id ? String(r.linked_post_id) : undefined,
-    reminderAt: r.reminder_at != null ? Number(r.reminder_at) : undefined,
-    reminderMinutesBefore:
-      r.reminder_minutes_before != null
-        ? Number(r.reminder_minutes_before)
-        : undefined,
-    reminderSent:
-      r.reminder_sent != null ? Boolean(r.reminder_sent) : undefined,
-    createdAt: Number(r.created_at),
-    updatedAt: r.updated_at ? Number(r.updated_at) : Number(r.created_at),
-  }
-}
-
-function mapRemotePlan(r: Record<string, unknown>): CalendarPlan {
-  return {
-    id: String(r.id),
-    title: String(r.title),
-    date: String(r.date),
-    kind: r.kind as CalendarPlan['kind'],
-    expectedAmountInPaise: r.expected_amount_in_paise
-      ? Number(r.expected_amount_in_paise)
-      : undefined,
-    expectedType: (r.expected_type as CalendarPlan['expectedType']) ?? undefined,
-    completed: Boolean(r.completed),
-    notes: r.notes ? String(r.notes) : undefined,
-    linkedPlanId: r.linked_plan_id ? String(r.linked_plan_id) : undefined,
-    linkedWatchLaterId: r.linked_watch_later_id
-      ? String(r.linked_watch_later_id)
-      : undefined,
-    linkedPostId: r.linked_post_id ? String(r.linked_post_id) : undefined,
-    reminderAt: r.reminder_at != null ? Number(r.reminder_at) : undefined,
-    reminderMinutesBefore:
-      r.reminder_minutes_before != null
-        ? Number(r.reminder_minutes_before)
-        : undefined,
-    reminderSent:
-      r.reminder_sent != null ? Boolean(r.reminder_sent) : undefined,
-    createdAt: Number(r.created_at),
-    updatedAt: r.updated_at ? Number(r.updated_at) : Number(r.created_at),
-  }
-}
-
 function mapRemoteSocialAccount(r: Record<string, unknown>): SocialAccount {
   return {
     id: String(r.id),
@@ -244,38 +157,6 @@ function mapRemotePost(r: Record<string, unknown>): PostItem {
   }
 }
 
-function mapRemoteManifestEntry(r: Record<string, unknown>): ManifestEntry {
-  return {
-    id: String(r.id),
-    date: String(r.date),
-    mode: r.mode as ManifestEntry['mode'],
-    method: r.method as ManifestEntry['method'],
-    prompts: Array.isArray(r.prompts)
-      ? (r.prompts as ManifestEntry['prompts'])
-      : [],
-    body: String(r.body ?? ''),
-    wordCount: Number(r.word_count ?? 0),
-    unlockAt: r.unlock_at != null ? Number(r.unlock_at) : undefined,
-    isLockedLetter:
-      r.is_locked_letter != null ? Boolean(r.is_locked_letter) : undefined,
-    archivedAt: r.archived_at != null ? Number(r.archived_at) : undefined,
-    createdAt: Number(r.created_at),
-    updatedAt: Number(r.updated_at),
-  }
-}
-
-function mapRemoteAffirmation(r: Record<string, unknown>): AffirmationItem {
-  return {
-    id: String(r.id),
-    text: String(r.text),
-    category: String(r.category ?? 'Mindset'),
-    audioAssetId: r.audio_asset_id ? String(r.audio_asset_id) : undefined,
-    isFavorite: Boolean(r.is_favorite),
-    createdAt: Number(r.created_at),
-    updatedAt: Number(r.updated_at),
-  }
-}
-
 function schedulePushSync() {
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     void registerBackgroundSync()
@@ -300,16 +181,10 @@ export function attachDexieSyncHooks() {
     table:
       | typeof db.transactions
       | typeof db.moneyCategories
-      | typeof db.habits
-      | typeof db.habitLogs
-      | typeof db.scheduleBlocks
-      | typeof db.calendarPlans
       | typeof db.socialAccounts
       | typeof db.posts
       | typeof db.watchLaterPlaylists
-      | typeof db.watchLaterItems
-      | typeof db.manifestEntries
-      | typeof db.affirmations,
+      | typeof db.watchLaterItems,
   ) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const dexieTable = table as any
@@ -352,16 +227,10 @@ export function attachDexieSyncHooks() {
 
   registerTableHooks('transactions', db.transactions)
   registerTableHooks('money_categories', db.moneyCategories)
-  registerTableHooks('habits', db.habits)
-  registerTableHooks('habit_logs', db.habitLogs)
-  registerTableHooks('schedule_blocks', db.scheduleBlocks)
-  registerTableHooks('calendar_plans', db.calendarPlans)
   registerTableHooks('social_accounts', db.socialAccounts)
   registerTableHooks('posts', db.posts)
   registerTableHooks('watch_later_playlists', db.watchLaterPlaylists)
   registerTableHooks('watch_later_items', db.watchLaterItems)
-  registerTableHooks('manifest_entries', db.manifestEntries)
-  registerTableHooks('affirmations', db.affirmations)
 }
 
 async function applyRealtimeChange(
@@ -407,18 +276,6 @@ async function applyRealtimeChange(
       case 'money_categories':
         await applySingle(db.moneyCategories, mapRemoteMoneyCategory)
         break
-      case 'habits':
-        await applySingle(db.habits, mapRemoteHabit)
-        break
-      case 'habit_logs':
-        await applySingle(db.habitLogs, mapRemoteHabitLog)
-        break
-      case 'schedule_blocks':
-        await applySingle(db.scheduleBlocks, mapRemoteSchedule)
-        break
-      case 'calendar_plans':
-        await applySingle(db.calendarPlans, mapRemotePlan)
-        break
       case 'social_accounts':
         await applySingle(db.socialAccounts, mapRemoteSocialAccount)
         break
@@ -430,12 +287,6 @@ async function applyRealtimeChange(
         break
       case 'watch_later_items':
         await applySingle(db.watchLaterItems, mapRemoteWatchLaterItem)
-        break
-      case 'manifest_entries':
-        await applySingle(db.manifestEntries, mapRemoteManifestEntry)
-        break
-      case 'affirmations':
-        await applySingle(db.affirmations, mapRemoteAffirmation)
         break
     }
   } finally {
@@ -454,16 +305,10 @@ export function startRealtimeSync(userId: string) {
   const tables: SyncTableName[] = [
     'transactions',
     'money_categories',
-    'habits',
-    'habit_logs',
-    'schedule_blocks',
-    'calendar_plans',
     'social_accounts',
     'posts',
     'watch_later_playlists',
     'watch_later_items',
-    'manifest_entries',
-    'affirmations',
   ]
 
   let channel = supabase.channel(`wisdom-sync-${userId}`)
@@ -543,31 +388,19 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
           [
             db.transactions,
             db.moneyCategories,
-            db.habits,
-            db.habitLogs,
-            db.scheduleBlocks,
-            db.calendarPlans,
             db.socialAccounts,
             db.posts,
             db.watchLaterPlaylists,
             db.watchLaterItems,
-            db.manifestEntries,
-            db.affirmations,
             db.deletedRecords,
           ],
           async () => {
             await db.transactions.clear()
             await db.moneyCategories.clear()
-            await db.habits.clear()
-            await db.habitLogs.clear()
-            await db.scheduleBlocks.clear()
-            await db.calendarPlans.clear()
             await db.socialAccounts.clear()
             await db.posts.clear()
             await db.watchLaterPlaylists.clear()
             await db.watchLaterItems.clear()
-            await db.manifestEntries.clear()
-            await db.affirmations.clear()
             await db.deletedRecords.clear()
           },
         )
@@ -633,44 +466,26 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
     const [
       txRemote,
       moneyCategoriesRemote,
-      habitsRemote,
-      habitLogsRemote,
-      scheduleRemote,
-      plansRemote,
       socialRemote,
       postsRemote,
       watchLaterPlaylistsRemote,
       watchLaterItemsRemote,
-      manifestEntriesRemote,
-      affirmationsRemote,
     ] = await Promise.all([
       buildPullQuery('transactions'),
       buildPullQuery('money_categories'),
-      buildPullQuery('habits'),
-      buildPullQuery('habit_logs'),
-      buildPullQuery('schedule_blocks'),
-      buildPullQuery('calendar_plans'),
       buildPullQuery('social_accounts'),
       buildPullQuery('posts'),
       buildPullQuery('watch_later_playlists'),
       buildPullQuery('watch_later_items'),
-      buildPullQuery('manifest_entries'),
-      buildPullQuery('affirmations'),
     ])
 
     const pullErr =
       txRemote.error ??
       moneyCategoriesRemote.error ??
-      habitsRemote.error ??
-      habitLogsRemote.error ??
-      scheduleRemote.error ??
-      plansRemote.error ??
       socialRemote.error ??
       postsRemote.error ??
       watchLaterPlaylistsRemote.error ??
-      watchLaterItemsRemote.error ??
-      manifestEntriesRemote.error ??
-      affirmationsRemote.error
+      watchLaterItemsRemote.error
 
     if (pullErr) {
       const s: SyncStatus = { state: 'error', message: pullErr.message }
@@ -695,16 +510,10 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
         [
           db.transactions,
           db.moneyCategories,
-          db.habits,
-          db.habitLogs,
-          db.scheduleBlocks,
-          db.calendarPlans,
           db.socialAccounts,
           db.posts,
           db.watchLaterPlaylists,
           db.watchLaterItems,
-          db.manifestEntries,
-          db.affirmations,
         ],
         async () => {
           const applyRows = async <
@@ -760,15 +569,6 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
             db.moneyCategories,
             mapRemoteMoneyCategory,
           )
-          await applyRows('habits', habitsRemote.data, db.habits, mapRemoteHabit)
-          await applyRows('habit_logs', habitLogsRemote.data, db.habitLogs, mapRemoteHabitLog)
-          await applyRows(
-            'schedule_blocks',
-            scheduleRemote.data,
-            db.scheduleBlocks,
-            mapRemoteSchedule,
-          )
-          await applyRows('calendar_plans', plansRemote.data, db.calendarPlans, mapRemotePlan)
           await applyRows(
             'social_accounts',
             socialRemote.data,
@@ -787,18 +587,6 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
             watchLaterItemsRemote.data,
             db.watchLaterItems,
             mapRemoteWatchLaterItem,
-          )
-          await applyRows(
-            'manifest_entries',
-            manifestEntriesRemote.data,
-            db.manifestEntries,
-            mapRemoteManifestEntry,
-          )
-          await applyRows(
-            'affirmations',
-            affirmationsRemote.data,
-            db.affirmations,
-            mapRemoteAffirmation,
           )
         },
       )
@@ -819,29 +607,17 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
     const [
       txLocal,
       moneyCategoriesLocal,
-      habitsLocal,
-      habitLogsLocal,
-      scheduleLocal,
-      plansLocal,
       socialLocal,
       postsLocal,
       watchLaterPlaylistsLocal,
       watchLaterItemsLocal,
-      manifestEntriesLocal,
-      affirmationsLocal,
     ] = await Promise.all([
       db.transactions.toArray(),
       db.moneyCategories.toArray(),
-      db.habits.toArray(),
-      db.habitLogs.toArray(),
-      db.scheduleBlocks.toArray(),
-      db.calendarPlans.toArray(),
       db.socialAccounts.toArray(),
       db.posts.toArray(),
       db.watchLaterPlaylists.toArray(),
       db.watchLaterItems.toArray(),
-      db.manifestEntries.toArray(),
-      db.affirmations.toArray(),
     ])
 
     const dirtyTx = txLocal.filter((r) =>
@@ -849,18 +625,6 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
     )
     const dirtyMoneyCategories = moneyCategoriesLocal.filter((r) =>
       isDirtyLocal('money_categories', r.id, r.updatedAt),
-    )
-    const dirtyHabits = habitsLocal.filter((r) =>
-      isDirtyLocal('habits', r.id, r.updatedAt),
-    )
-    const dirtyHabitLogs = habitLogsLocal.filter((r) =>
-      isDirtyLocal('habit_logs', r.id, r.updatedAt),
-    )
-    const dirtySchedule = scheduleLocal.filter((r) =>
-      isDirtyLocal('schedule_blocks', r.id, r.updatedAt ?? r.createdAt),
-    )
-    const dirtyPlans = plansLocal.filter((r) =>
-      isDirtyLocal('calendar_plans', r.id, r.updatedAt ?? r.createdAt),
     )
     const dirtySocial = socialLocal.filter((r) =>
       isDirtyLocal('social_accounts', r.id, r.updatedAt),
@@ -873,12 +637,6 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
     )
     const dirtyWatchLaterItems = watchLaterItemsLocal.filter((r) =>
       isDirtyLocal('watch_later_items', r.id, r.updatedAt),
-    )
-    const dirtyManifestEntries = manifestEntriesLocal.filter((r) =>
-      isDirtyLocal('manifest_entries', r.id, r.updatedAt),
-    )
-    const dirtyAffirmations = affirmationsLocal.filter((r) =>
-      isDirtyLocal('affirmations', r.id, r.updatedAt),
     )
 
     const upsertResults = await Promise.all([
@@ -909,84 +667,6 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
               icon: item.icon,
               created_at: item.createdAt,
               updated_at: item.updatedAt,
-              deleted_at: null,
-            })),
-          )
-        : Promise.resolve({ error: null }),
-      dirtyHabits.length > 0
-        ? supabase.from('habits').upsert(
-            dirtyHabits.map((item) => ({
-              id: item.id,
-              user_id: userId,
-              title: item.title,
-              full_target: item.fullTarget,
-              lite_target: item.liteTarget,
-              time_of_day: item.timeOfDay,
-              archived: Boolean(item.archived),
-              created_at: item.createdAt,
-              updated_at: item.updatedAt,
-              deleted_at: null,
-            })),
-          )
-        : Promise.resolve({ error: null }),
-      dirtyHabitLogs.length > 0
-        ? supabase.from('habit_logs').upsert(
-            dirtyHabitLogs.map((item) => ({
-              id: item.id,
-              user_id: userId,
-              habit_id: item.habitId,
-              date: item.date,
-              level: item.level,
-              skip_reason: item.skipReason ?? null,
-              created_at: item.createdAt,
-              updated_at: item.updatedAt,
-              deleted_at: null,
-            })),
-          )
-        : Promise.resolve({ error: null }),
-      dirtySchedule.length > 0
-        ? supabase.from('schedule_blocks').upsert(
-            dirtySchedule.map((item) => ({
-              id: item.id,
-              user_id: userId,
-              title: item.title,
-              date: item.date,
-              start_time: item.startTime,
-              duration_minutes: item.durationMinutes ?? null,
-              completed: item.completed,
-              notes: item.notes ?? null,
-              linked_plan_id: item.linkedPlanId ?? null,
-              linked_watch_later_id: item.linkedWatchLaterId ?? null,
-              linked_post_id: item.linkedPostId ?? null,
-              reminder_at: item.reminderAt ?? null,
-              reminder_minutes_before: item.reminderMinutesBefore ?? null,
-              reminder_sent: item.reminderSent ?? false,
-              created_at: item.createdAt,
-              updated_at: item.updatedAt ?? item.createdAt,
-              deleted_at: null,
-            })),
-          )
-        : Promise.resolve({ error: null }),
-      dirtyPlans.length > 0
-        ? supabase.from('calendar_plans').upsert(
-            dirtyPlans.map((item) => ({
-              id: item.id,
-              user_id: userId,
-              title: item.title,
-              date: item.date,
-              kind: item.kind,
-              expected_amount_in_paise: item.expectedAmountInPaise ?? null,
-              expected_type: item.expectedType ?? null,
-              completed: item.completed,
-              notes: item.notes ?? null,
-              linked_plan_id: item.linkedPlanId ?? null,
-              linked_watch_later_id: item.linkedWatchLaterId ?? null,
-              linked_post_id: item.linkedPostId ?? null,
-              reminder_at: item.reminderAt ?? null,
-              reminder_minutes_before: item.reminderMinutesBefore ?? null,
-              reminder_sent: item.reminderSent ?? false,
-              created_at: item.createdAt,
-              updated_at: item.updatedAt ?? item.createdAt,
               deleted_at: null,
             })),
           )
@@ -1056,41 +736,6 @@ export async function syncWithSupabase(forceFullPull = false): Promise<SyncStatu
               playlist_id: item.playlistId ?? null,
               note: item.note ?? null,
               watched: item.watched,
-              created_at: item.createdAt,
-              updated_at: item.updatedAt,
-              deleted_at: null,
-            })),
-          )
-        : Promise.resolve({ error: null }),
-      dirtyManifestEntries.length > 0
-        ? supabase.from('manifest_entries').upsert(
-            dirtyManifestEntries.map((item) => ({
-              id: item.id,
-              user_id: userId,
-              date: item.date,
-              mode: item.mode,
-              method: item.method,
-              prompts: item.prompts,
-              body: item.body,
-              word_count: item.wordCount,
-              unlock_at: item.unlockAt ?? null,
-              is_locked_letter: item.isLockedLetter ?? false,
-              archived_at: item.archivedAt ?? null,
-              created_at: item.createdAt,
-              updated_at: item.updatedAt,
-              deleted_at: null,
-            })),
-          )
-        : Promise.resolve({ error: null }),
-      dirtyAffirmations.length > 0
-        ? supabase.from('affirmations').upsert(
-            dirtyAffirmations.map((item) => ({
-              id: item.id,
-              user_id: userId,
-              text: item.text,
-              category: item.category,
-              audio_asset_id: item.audioAssetId ?? null,
-              is_favorite: item.isFavorite,
               created_at: item.createdAt,
               updated_at: item.updatedAt,
               deleted_at: null,

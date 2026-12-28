@@ -5,7 +5,6 @@ import { toast } from 'sonner'
 import {
   ArrowDownLeftIcon,
   ArrowUpRightIcon,
-  CalendarIcon,
   CheckIcon,
   ChevronDownIcon,
   CloseIcon,
@@ -211,8 +210,6 @@ function MoneySyncPill() {
 export function MoneyView() {
   const accountFilter = useAppStore((s) => s.accountFilter)
   const setAccountFilter = useAppStore((s) => s.setAccountFilter)
-  const setActiveModule = useAppStore((s) => s.setActiveModule)
-  const setSelectedDate = useAppStore((s) => s.setSelectedDate)
   const { customMoneyCategories } = useMoneyCategories()
   const prefersReducedMotion = useReducedMotion()
 
@@ -515,23 +512,6 @@ export function MoneyView() {
                         <CategoryIcon icon={catIcon} size={12} />
                         <span className="truncate">{tx.category}</span>
                       </span>
-                      {tx.linkedPlanId && (
-                        <>
-                          <span className="text-[#DADDD8]">·</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedDate(tx.date)
-                              setActiveModule('calendar')
-                            }}
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] bg-[#1D4ED8]/10 text-[#1D4ED8] hover:bg-[#1D4ED8]/15 text-[11px] font-medium transition-colors cursor-pointer"
-                            title="Open linked calendar plan"
-                          >
-                            <CalendarIcon size={10} />
-                            <span>Plan</span>
-                          </button>
-                        </>
-                      )}
                     </div>
                   </div>
                 </div>

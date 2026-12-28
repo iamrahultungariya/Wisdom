@@ -37,11 +37,6 @@ const WatchLaterPlayerDialog = lazy(() =>
     default: m.WatchLaterPlayerDialog,
   })),
 )
-const ScheduleWatchLaterDialog = lazy(() =>
-  import('./ScheduleWatchLaterDialog').then((m) => ({
-    default: m.ScheduleWatchLaterDialog,
-  })),
-)
 
 interface WatchLaterViewProps {
   sharedUrl?: string | null
@@ -82,7 +77,6 @@ export function WatchLaterView({
   const [itemDialogOpen, setItemDialogOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<WatchLaterItem | null>(null)
   const [deletingItem, setDeletingItem] = useState<WatchLaterItem | null>(null)
-  const [schedulingItem, setSchedulingItem] = useState<WatchLaterItem | null>(null)
   const [prefillShare, setPrefillShare] = useState<{
     url: string
     title?: string
@@ -412,7 +406,6 @@ export function WatchLaterView({
               }
               onPlay={() => openPlayerForItems(filteredItems, idx)}
               onToggleWatched={() => void toggleWatched(item)}
-              onSchedule={() => setSchedulingItem(item)}
               onEdit={() => {
                 setEditingItem(item)
                 setPrefillShare(null)
@@ -434,7 +427,6 @@ export function WatchLaterView({
             currentIndex={playerIndex}
             onSelectIndex={setPlayerIndex}
             playlistMap={playlistMap}
-            onScheduleItem={(target) => setSchedulingItem(target)}
           />
         </Suspense>
       )}
@@ -475,19 +467,6 @@ export function WatchLaterView({
             defaultCategory={
               selectedCategory !== 'all' ? selectedCategory : 'General'
             }
-          />
-        </Suspense>
-      )}
-
-      {/* Schedule Watch Later Time-Block Dialog */}
-      {schedulingItem && (
-        <Suspense fallback={null}>
-          <ScheduleWatchLaterDialog
-            open={schedulingItem !== null}
-            onOpenChange={(nextOpen) => {
-              if (!nextOpen) setSchedulingItem(null)
-            }}
-            item={schedulingItem}
           />
         </Suspense>
       )}

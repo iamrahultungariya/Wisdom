@@ -5,7 +5,6 @@ import { Toaster } from 'sonner'
 import { AppShell } from './components/layout/AppShell'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
 import { useAuth } from './features/auth/useAuth'
-import { startReminderEngine } from './lib/reminderEngine'
 import { useAppStore } from './store/useAppStore'
 
 const AuthPage = lazy(() =>
@@ -16,27 +15,12 @@ const BhaktiView = lazy(() =>
     default: m.BhaktiView,
   })),
 )
-const CalendarView = lazy(() =>
-  import('./features/calendar/CalendarView').then((m) => ({
-    default: m.CalendarView,
-  })),
-)
 const MoneyView = lazy(() =>
   import('./features/money/MoneyView').then((m) => ({ default: m.MoneyView })),
-)
-const MarketView = lazy(() =>
-  import('./features/market/MarketView').then((m) => ({
-    default: m.MarketView,
-  })),
 )
 const ProfileView = lazy(() =>
   import('./features/profile/ProfileView').then((m) => ({
     default: m.ProfileView,
-  })),
-)
-const ScheduleView = lazy(() =>
-  import('./features/schedule/ScheduleView').then((m) => ({
-    default: m.ScheduleView,
   })),
 )
 const WatchLaterView = lazy(() =>
@@ -47,11 +31,6 @@ const WatchLaterView = lazy(() =>
 const HomeView = lazy(() =>
   import('./features/home/HomeView').then((m) => ({
     default: m.HomeView,
-  })),
-)
-const ManifestView = lazy(() =>
-  import('./features/manifest/ManifestView').then((m) => ({
-    default: m.ManifestView,
   })),
 )
 
@@ -99,13 +78,6 @@ const ActiveWorkspace = memo(function ActiveWorkspace({
   switch (activeModule) {
     case 'home':
       return <HomeView user={user} />
-    case 'manifest':
-      return <ManifestView />
-    case 'schedule':
-    case 'habits':
-      return <ScheduleView />
-    case 'calendar':
-      return <CalendarView />
     case 'watch_later':
       return (
         <WatchLaterView
@@ -116,8 +88,6 @@ const ActiveWorkspace = memo(function ActiveWorkspace({
       )
     case 'money':
       return <MoneyView />
-    case 'market':
-      return <MarketView />
     case 'bhakti':
       return <BhaktiView />
     case 'profile':
@@ -156,12 +126,6 @@ export function App() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    const moduleParam = params.get('module')
-    if (moduleParam === 'schedule') {
-      setActiveModule('schedule')
-      window.history.replaceState({}, '', '/')
-      return
-    }
 
     const isShareTarget =
       window.location.pathname === '/share-target' ||
@@ -221,10 +185,6 @@ export function App() {
 
   const handleConsumeShare = useCallback(() => {
     setSharedWatchLater(null)
-  }, [])
-
-  useEffect(() => {
-    return startReminderEngine()
   }, [])
 
   const showAuthPage =

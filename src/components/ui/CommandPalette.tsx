@@ -5,13 +5,9 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   BhaktiIcon,
   BookmarkIcon,
-  CalendarIcon,
   HomeIcon,
-  ManifestIcon,
-  MarketIcon,
   MoneyIcon,
   PlayIcon,
-  ScheduleIcon,
   SearchIcon,
   UserIcon,
 } from '../icons/Icons'
@@ -22,11 +18,11 @@ import type { AppModule } from '../../types/domain'
 
 interface CommandItem {
   id: string
-  group: 'Navigate' | 'Watch Later' | 'Schedule' | 'Money'
+  group: 'Navigate' | 'Watch Later' | 'Money'
   label: string
   subtitle?: string
   keywords?: string
-  Icon: typeof ScheduleIcon
+  Icon: typeof HomeIcon
   onSelect: () => void
 }
 
@@ -39,31 +35,13 @@ const MODULE_COMMANDS: Array<{
   module: AppModule
   label: string
   subtitle: string
-  Icon: typeof ScheduleIcon
+  Icon: typeof HomeIcon
 }> = [
   {
     module: 'home',
     label: 'Home',
     subtitle: 'Today hub, quotes & quick actions',
     Icon: HomeIcon,
-  },
-  {
-    module: 'manifest',
-    label: 'Manifest',
-    subtitle: 'Daily manifestation journal, affirmations & letters',
-    Icon: ManifestIcon,
-  },
-  {
-    module: 'schedule',
-    label: 'Schedule',
-    subtitle: 'Daily time-blocks, habits & streaks',
-    Icon: ScheduleIcon,
-  },
-  {
-    module: 'calendar',
-    label: 'Calendar',
-    subtitle: 'Future plans, events & expected payments',
-    Icon: CalendarIcon,
   },
   {
     module: 'watch_later',
@@ -76,12 +54,6 @@ const MODULE_COMMANDS: Array<{
     label: 'Money',
     subtitle: 'Manual ledger & balances',
     Icon: MoneyIcon,
-  },
-  {
-    module: 'market',
-    label: 'Market',
-    subtitle: 'Shree25 & Kuberji11 live indices & charts',
-    Icon: MarketIcon,
   },
   {
     module: 'bhakti',
@@ -128,7 +100,6 @@ function CommandPaletteBody({
   onOpenChange: (open: boolean) => void
 }) {
   const setActiveModule = useAppStore((s) => s.setActiveModule)
-  const setSelectedDate = useAppStore((s) => s.setSelectedDate)
   const setPendingWatchLaterPlayId = useAppStore(
     (s) => s.setPendingWatchLaterPlayId,
   )
@@ -138,11 +109,6 @@ function CommandPaletteBody({
 
   const watchLaterItems = useLiveQuery(
     () => db.watchLaterItems.orderBy('createdAt').reverse().limit(40).toArray(),
-    [],
-    [],
-  )
-  const scheduleBlocks = useLiveQuery(
-    () => db.scheduleBlocks.orderBy('createdAt').reverse().limit(30).toArray(),
     [],
     [],
   )
@@ -185,22 +151,6 @@ function CommandPaletteBody({
       })
     }
 
-    for (const block of scheduleBlocks) {
-      list.push({
-        id: `sched-${block.id}`,
-        group: 'Schedule',
-        label: block.title,
-        subtitle: `${block.date} at ${block.startTime}`,
-        keywords: block.notes,
-        Icon: ScheduleIcon,
-        onSelect: () => {
-          setSelectedDate(block.date)
-          setActiveModule('schedule')
-          onOpenChange(false)
-        },
-      })
-    }
-
     for (const tx of transactions) {
       list.push({
         id: `tx-${tx.id}`,
@@ -219,10 +169,8 @@ function CommandPaletteBody({
     return list
   }, [
     onOpenChange,
-    scheduleBlocks,
     setActiveModule,
     setPendingWatchLaterPlayId,
-    setSelectedDate,
     transactions,
     watchLaterItems,
   ])
@@ -271,7 +219,7 @@ function CommandPaletteBody({
                   Command Palette
                 </RadixDialog.Title>
                 <RadixDialog.Description className="sr-only">
-                  Search modules, watch later videos, schedule blocks, scripts, and transactions.
+                  Search modules, watch later videos, and transactions.
                 </RadixDialog.Description>
 
                 {/* Search Header */}

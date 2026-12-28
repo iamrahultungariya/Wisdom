@@ -3,21 +3,16 @@ import { format } from 'date-fns'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import {
-  CalendarIcon,
-  CheckIcon,
-  HabitsIcon,
-  ManifestIcon,
+  BhaktiIcon,
+  BookmarkIcon,
   MoneyIcon,
   RefreshIcon,
-  ScheduleIcon,
 } from '../../components/icons/Icons'
 import { Button } from '../../components/ui/Button'
 import { Select } from '../../components/ui/Select'
 import { db } from '../../db/dexie'
 import { formatPaise } from '../../lib/money'
 import { useAppStore } from '../../store/useAppStore'
-import type { Habit, HabitLogLevel, ScheduleBlock } from '../../types/domain'
-import { computeHabitStreak } from '../habits/habitStreak'
 import {
   QUOTE_CATEGORIES,
   WISDOM_QUOTES,
@@ -36,7 +31,6 @@ function getGreeting(hour: number): string {
 
 export function HomeView({ user }: HomeViewProps) {
   const setActiveModule = useAppStore((s) => s.setActiveModule)
-  const [todayIso] = useState(() => format(new Date(), 'yyyy-MM-dd'))
   const [todayDisplay] = useState(() => format(new Date(), 'EEEE, d MMMM yyyy'))
   const [monthPrefix] = useState(() => format(new Date(), 'yyyy-MM'))
   const [greeting] = useState(() => getGreeting(new Date().getHours()))
@@ -53,18 +47,15 @@ export function HomeView({ user }: HomeViewProps) {
   )
   const [isRefreshing, setIsRefreshing] = useState(false)
 
-  const scheduleBlocks = useLiveQuery(
-    () => db.scheduleBlocks.where('date').equals(todayIso).toArray(),
-    [todayIso],
-    [],
-  )
-  const habits = useLiveQuery(() => db.habits.toArray(), [], [])
-  const habitLogs = useLiveQuery(() => db.habitLogs.toArray(), [], [])
   const transactions = useLiveQuery(() => db.transactions.toArray(), [], [])
-  const calendarPlans = useLiveQuery(() => db.calendarPlans.toArray(), [], [])
-  const manifestToday = useLiveQuery(
-    () => db.manifestEntries.where('date').equals(todayIso).count(),
-    [todayIso],
+  const watchLaterCount = useLiveQuery(
+    () => db.watchLaterItems.filter((i) => !i.watched).count(),
+    [],
+    0,
+  )
+  const bhaktiCount = useLiveQuery(
+    () => db.bhaktiNotebooks.count(),
+    [],
     0,
   )
 
@@ -97,75 +88,6 @@ export function HomeView({ user }: HomeViewProps) {
     setQuoteIndex(0)
   }
 
-  const sortedBlocks = useMemo(
-    () =>
-      [...scheduleBlocks].sort((a, b) => {
-        if (a.completed !== b.completed) return a.completed ? 1 : -1
-        return a.startTime.localeCompare(b.startTime)
-      }),
-    [scheduleBlocks],
-  )
-  const completedBlocksCount = scheduleBlocks.filter((b) => b.completed).length
-
-  const toggleScheduleBlock = async (block: ScheduleBlock) => {
-    await db.scheduleBlocks.update(block.id, {
-      completed: !block.completed,
-      updatedAt: Date.now(),
-    })
-  }
-
-  const activeHabits = useMemo(
-    () =>
-      habits
-        .filter((h) => !h.archived)
-        .sort((a, b) => a.createdAt - b.createdAt),
-    [habits],
-  )
-
-  const habitLogMap = useMemo(() => {
-    const map = new Map<string, HabitLogLevel>()
-    for (const l of habitLogs) {
-      if (l.date === todayIso) {
-        map.set(l.habitId, l.level)
-      }
-    }
-    return map
-  }, [habitLogs, todayIso])
-
-  const habitsDoneToday = activeHabits.filter((h) => {
-    const lvl = habitLogMap.get(h.id)
-    return lvl === 'full' || lvl === 'lite'
-  }).length
-
-  const bestHabitStreak = useMemo(() => {
-    let best = 0
-    for (const h of activeHabits) {
-      const hLogs = habitLogs.filter((l) => l.habitId === h.id)
-      const s = computeHabitStreak(hLogs, todayIso)
-      if (s > best) best = s
-    }
-    return best
-  }, [activeHabits, habitLogs, todayIso])
-
-  const handleQuickHabitLog = async (habit: Habit, level: 'full' | 'lite') => {
-    const existing = habitLogs.find(
-      (l) => l.habitId === habit.id && l.date === todayIso,
-    )
-    const now = Date.now()
-    if (existing && existing.level === level) {
-      await db.habitLogs.delete(existing.id)
-      return
-    }
-    await db.habitLogs.put({
-      id: existing?.id ?? `${habit.id}_${todayIso}`,
-      habitId: habit.id,
-      date: todayIso,
-      level,
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
-    })
-  }
-
   const moneySnapshot = useMemo(() => {
     let incomePaise = 0
     let expensePaise = 0
@@ -176,7 +98,7 @@ export function HomeView({ user }: HomeViewProps) {
     }
     const recent = [...transactions]
       .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)
-      .slice(0, 2)
+      .slice(0, 3)
     return {
       incomePaise,
       expensePaise,
@@ -184,15 +106,6 @@ export function HomeView({ user }: HomeViewProps) {
       recent,
     }
   }, [transactions, monthPrefix])
-
-  const upcomingPlans = useMemo(
-    () =>
-      calendarPlans
-        .filter((p) => !p.completed && p.date >= todayIso)
-        .sort((a, b) => a.date.localeCompare(b.date))
-        .slice(0, 3),
-    [calendarPlans, todayIso],
-  )
 
   return (
     <div className="space-y-6 pb-8">
@@ -212,10 +125,10 @@ export function HomeView({ user }: HomeViewProps) {
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => setActiveModule('manifest')}
+            onClick={() => setActiveModule('bhakti')}
           >
-            <ManifestIcon size={14} />
-            Manifest ({manifestToday})
+            <BhaktiIcon size={14} />
+            Bhakti
           </Button>
           <Button
             variant="primary"
@@ -295,160 +208,9 @@ export function HomeView({ user }: HomeViewProps) {
         </div>
       </section>
 
-      {/* 4 Interactive Hub Cards */}
+      {/* Hub Cards */}
       <div className="grid gap-4 md:grid-cols-2">
-        {/* 1. Today's Schedule */}
-        <section className="surface-specular flex flex-col justify-between rounded-2xl border border-[#DADDD8] bg-[#EEF0F2] p-4 sm:p-5">
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#DADDD8] bg-[#FAFAFF] text-[#1C1C1C]">
-                  <ScheduleIcon size={14} />
-                </span>
-                <div>
-                  <h2 className="text-sm font-semibold text-[#1C1C1C]">
-                    Today&apos;s Schedule
-                  </h2>
-                  <p className="text-[11px] text-[#575754]">
-                    {completedBlocksCount} / {scheduleBlocks.length} blocks done
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveModule('schedule')}
-                className="text-xs font-medium text-[#1D4ED8] hover:underline"
-              >
-                Open →
-              </button>
-            </div>
-
-            <div className="mt-3.5 space-y-2">
-              {sortedBlocks.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-[#DADDD8] bg-[#FAFAFF] px-3 py-4 text-center text-xs text-[#575754]">
-                  No time-blocks planned for today yet.
-                </p>
-              ) : (
-                sortedBlocks.slice(0, 4).map((block) => (
-                  <button
-                    key={block.id}
-                    type="button"
-                    onClick={() => void toggleScheduleBlock(block)}
-                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#DADDD8] bg-[#FAFAFF] px-3 py-2 text-left transition hover:bg-[#ECEBE4]"
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span
-                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-                          block.completed
-                            ? 'border-[#15803D] bg-[#15803D] text-[#FAFAFF]'
-                            : 'border-[#DADDD8] bg-[#EEF0F2]'
-                        }`}
-                      >
-                        {block.completed && <CheckIcon size={10} />}
-                      </span>
-                      <span
-                        className={`truncate text-xs font-medium ${
-                          block.completed
-                            ? 'text-[#575754] line-through'
-                            : 'text-[#1C1C1C]'
-                        }`}
-                      >
-                        {block.title}
-                      </span>
-                    </div>
-                    <span className="shrink-0 text-[11px] text-[#575754]">
-                      {block.startTime}
-                    </span>
-                  </button>
-                ))
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* 2. Today's Habits */}
-        <section className="surface-specular flex flex-col justify-between rounded-2xl border border-[#DADDD8] bg-[#EEF0F2] p-4 sm:p-5">
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#DADDD8] bg-[#FAFAFF] text-[#1C1C1C]">
-                  <HabitsIcon size={14} />
-                </span>
-                <div>
-                  <h2 className="text-sm font-semibold text-[#1C1C1C]">
-                    Today&apos;s Habits
-                  </h2>
-                  <p className="text-[11px] text-[#575754]">
-                    {habitsDoneToday} / {activeHabits.length} done · Best streak{' '}
-                    <span className="font-medium text-[#15803D]">
-                      {bestHabitStreak}d
-                    </span>
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveModule('schedule')}
-                className="text-xs font-medium text-[#1D4ED8] hover:underline"
-              >
-                Open →
-              </button>
-            </div>
-
-            <div className="mt-3.5 space-y-2">
-              {activeHabits.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-[#DADDD8] bg-[#FAFAFF] px-3 py-4 text-center text-xs text-[#575754]">
-                  No active habits yet. Add your first habit with Full &amp; Lite targets.
-                </p>
-              ) : (
-                activeHabits.slice(0, 4).map((habit) => {
-                  const lvl = habitLogMap.get(habit.id)
-                  return (
-                    <div
-                      key={habit.id}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-[#DADDD8] bg-[#FAFAFF] px-3 py-2"
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate text-xs font-medium text-[#1C1C1C]">
-                          {habit.title}
-                        </div>
-                        <div className="truncate text-[10px] text-[#575754]">
-                          {habit.fullTarget} · Lite: {habit.liteTarget}
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => void handleQuickHabitLog(habit, 'full')}
-                          className={`rounded-md border px-2 py-1 text-[11px] font-medium ${
-                            lvl === 'full'
-                              ? 'border-[#15803D] bg-[#15803D] text-[#FAFAFF]'
-                              : 'border-[#DADDD8] bg-[#EEF0F2] text-[#1C1C1C]'
-                          }`}
-                        >
-                          Full
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleQuickHabitLog(habit, 'lite')}
-                          className={`rounded-md border px-2 py-1 text-[11px] font-medium ${
-                            lvl === 'lite'
-                              ? 'border-[#1D4ED8] bg-[#1D4ED8] text-[#FAFAFF]'
-                              : 'border-[#DADDD8] bg-[#EEF0F2] text-[#1C1C1C]'
-                          }`}
-                        >
-                          Lite
-                        </button>
-                      </div>
-                    </div>
-                  )
-                })
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* 3. Money Snapshot */}
+        {/* 1. Money Snapshot */}
         <section className="surface-specular flex flex-col justify-between rounded-2xl border border-[#DADDD8] bg-[#EEF0F2] p-4 sm:p-5">
           <div>
             <div className="flex items-center justify-between gap-2">
@@ -524,61 +286,54 @@ export function HomeView({ user }: HomeViewProps) {
           </div>
         </section>
 
-        {/* 4. Upcoming Plans & Creator Pulse */}
+        {/* 2. Quick Access: Watch Later & Bhakti */}
         <section className="surface-specular flex flex-col justify-between rounded-2xl border border-[#DADDD8] bg-[#EEF0F2] p-4 sm:p-5">
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#DADDD8] bg-[#FAFAFF] text-[#1C1C1C]">
-                  <CalendarIcon size={14} />
+          <div className="space-y-3">
+            <h2 className="text-sm font-semibold text-[#1C1C1C]">
+              Quick Access
+            </h2>
+
+            <button
+              type="button"
+              onClick={() => setActiveModule('watch_later')}
+              className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#DADDD8] bg-[#FAFAFF] p-3.5 text-left transition hover:bg-[#ECEBE4] cursor-pointer"
+            >
+              <div className="flex items-center gap-3">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#DADDD8] bg-[#EEF0F2] text-[#1C1C1C]">
+                  <BookmarkIcon size={15} />
                 </span>
                 <div>
-                  <h2 className="text-sm font-semibold text-[#1C1C1C]">
-                    Upcoming Plans
-                  </h2>
-                  <p className="text-[11px] text-[#575754]">
-                    {upcomingPlans.length} upcoming {upcomingPlans.length === 1 ? 'item' : 'items'}
-                  </p>
+                  <div className="text-xs font-semibold text-[#1C1C1C]">
+                    Watch Later
+                  </div>
+                  <div className="text-[11px] text-[#575754]">
+                    {watchLaterCount} unwatched {watchLaterCount === 1 ? 'item' : 'items'}
+                  </div>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setActiveModule('calendar')}
-                className="text-xs font-medium text-[#1D4ED8] hover:underline"
-              >
-                Calendar →
-              </button>
-            </div>
+              <span className="text-xs font-medium text-[#1D4ED8]">Open →</span>
+            </button>
 
-            <div className="mt-3.5 space-y-2">
-              {upcomingPlans.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-[#DADDD8] bg-[#FAFAFF] px-3 py-4 text-center text-xs text-[#575754]">
-                  No upcoming calendar plans.
-                </p>
-              ) : (
-                upcomingPlans.map((plan) => (
-                  <div
-                    key={plan.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-[#DADDD8] bg-[#FAFAFF] px-3 py-2 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate font-medium text-[#1C1C1C]">
-                        {plan.title}
-                      </div>
-                      <div className="text-[10px] capitalize text-[#575754]">
-                        {plan.kind.replace('_', ' ')}
-                        {plan.expectedAmountInPaise
-                          ? ` · ${formatPaise(plan.expectedAmountInPaise)}`
-                          : ''}
-                      </div>
-                    </div>
-                    <span className="shrink-0 text-[11px] text-[#575754]">
-                      {plan.date}
-                    </span>
+            <button
+              type="button"
+              onClick={() => setActiveModule('bhakti')}
+              className="flex w-full items-center justify-between gap-3 rounded-xl border border-[#DADDD8] bg-[#FAFAFF] p-3.5 text-left transition hover:bg-[#ECEBE4] cursor-pointer"
+            >
+              <div className="flex items-center gap-3">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#DADDD8] bg-[#EEF0F2] text-[#1C1C1C]">
+                  <BhaktiIcon size={15} />
+                </span>
+                <div>
+                  <div className="text-xs font-semibold text-[#1C1C1C]">
+                    Bhakti Naam Jap
                   </div>
-                ))
-              )}
-            </div>
+                  <div className="text-[11px] text-[#575754]">
+                    {bhaktiCount} {bhaktiCount === 1 ? 'notebook' : 'notebooks'}
+                  </div>
+                </div>
+              </div>
+              <span className="text-xs font-medium text-[#1D4ED8]">Open →</span>
+            </button>
           </div>
         </section>
       </div>

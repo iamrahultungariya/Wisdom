@@ -89,11 +89,20 @@ export const useAppStore = create<AppUIState>()(
     }),
     {
       name: 'wisdom-ui-state',
-      version: 2,
+      version: 3,
       migrate: (persistedState: unknown) => {
         const s = (persistedState ?? {}) as Record<string, unknown>
-        if (s.activeModule === 'habits') s.activeModule = 'schedule'
-        if (s.activeModule === 'posts') s.activeModule = 'home'
+        const removed = new Set([
+          'habits',
+          'schedule',
+          'calendar',
+          'manifest',
+          'market',
+          'posts',
+        ])
+        if (typeof s.activeModule === 'string' && removed.has(s.activeModule)) {
+          s.activeModule = 'home'
+        }
         return s
       },
       partialize: (state) => ({
