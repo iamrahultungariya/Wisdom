@@ -5,7 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
   define: {
-    __APP_VERSION__: JSON.stringify('v0.9.3'),
+    __APP_VERSION__: JSON.stringify('vSunset'),
   },
   plugins: [
     react(),
@@ -20,7 +20,7 @@ export default defineConfig({
         name: 'Wisdom — Personal OS',
         short_name: 'Wisdom',
         description:
-          'Offline-first Personal Growth OS for Vision Studio, Manifest, schedule, calendar, money, and Watch Later.',
+          'Wisdom has reached sunset. Thank you for being part of the journey — export your remaining data anytime.',
         theme_color: '#1C1C1C',
         background_color: '#FAFAFF',
         display: 'standalone',

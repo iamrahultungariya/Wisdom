@@ -1,4 +1,5 @@
 import type { User } from '@supabase/supabase-js'
+import { m } from 'framer-motion'
 import { useEffect, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import {
@@ -15,7 +16,14 @@ import {
   getSupabaseClient,
   isSupabaseConfigured,
 } from '../../lib/supabase'
+import { APP_VERSION } from '../../lib/version'
 import { useAppStore } from '../../store/useAppStore'
+import {
+  MehandiIcon,
+  ScrollCraftIcon,
+  SunsetHeroIllustration,
+  WriterMdIcon,
+} from './SunsetIllustration'
 
 const CLOUD_TABLES = [
   'watch_later_playlists',
@@ -35,6 +43,51 @@ const CLOUD_TABLES = [
   'vision_edges',
   'youtube_scripts',
   'push_subscriptions',
+] as const
+
+const OTHER_APPS = [
+  {
+    name: 'WriterMD',
+    tag: 'Writing & Docs',
+    description:
+      'Clean, distraction-free Markdown writing workspace for notes, drafts, blogs, aur crisp documentation — speed aur clarity ke liye banaya gaya.',
+    Icon: WriterMdIcon,
+  },
+  {
+    name: 'ScrollCraft',
+    tag: 'Creative Web',
+    description:
+      'Smooth scroll experiences, visual storytelling layouts, aur modern interactive web pages craft karne ke liye hamara creative studio tool.',
+    Icon: ScrollCraftIcon,
+  },
+  {
+    name: 'Mehandi by Dimple',
+    tag: 'Mehandi Booking',
+    description:
+      'Bridal, festive aur custom mehandi designs dekhne aur easy slot booking karne ke liye direct booking platform.',
+    Icon: MehandiIcon,
+  },
+] as const
+
+const STORY_CHAPTERS = [
+  {
+    number: '01',
+    label: 'Shuruaat',
+    title: 'Ek chota sa sapna — bina shor-sharabe ka space',
+    body: 'Jab humne Wisdom start kiya tha, tab dimag me sirf ek hi baat thi: life ke saare important hisse — daily schedule, habits, money ledger, bhakti, aur watch later — ek shaant aur honest jagah pe mil jayein. Bina ads, bina clutter, bina kisi algorithm ke.',
+  },
+  {
+    number: '02',
+    label: 'Sachchai',
+    title: 'Kyun band karna pada? Maintenance, low users aur survival',
+    body: 'Har product ki zindagi me ek sachcha mod aata hai. Itne saare modules (market, habits, manifest, calendar, money, watch later) ko akele continuously maintain karna, bugs fix karna, aur database/server bills chalana bahut mushkil ho gaya tha. Sacchai ye hai ki active users kam the — aur survival ke liye hard decisions leni padti hain. Apni limited energy aur time ko bikhairne ke bajaye humne choose kiya ki is chapter ko izzat ke saath close karein.',
+  },
+  {
+    number: '03',
+    label: 'Dil Se',
+    title: 'Jo kuch bhi tha, aapke bharose ki wajah se tha',
+    body: 'Chahe aapne is app ko sirf ek din khola ho ya mahinon tak apni daily routine me rakha ho — aapne hamare kaam ko meaning diya. Failures bhi sikha ke jaati hain, aur Wisdom ne humein bahut kuch sikhaya. Is safar ka hissa banne ke liye dil se shukriya.',
+  },
 ] as const
 
 const inputClass =
@@ -84,6 +137,15 @@ async function readLocalIndexedDbSnapshot(): Promise<Record<string, unknown[]>> 
   return out
 }
 
+const fadeUp = {
+  hidden: { opacity: 0, y: 16 },
+  visible: (delay = 0) => ({
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.55, delay, ease: [0.22, 1, 0.36, 1] as const },
+  }),
+}
+
 export function SunsetFarewellPage() {
   const theme = useAppStore((s) => s.theme)
   const setTheme = useAppStore((s) => s.setTheme)
@@ -96,7 +158,7 @@ export function SunsetFarewellPage() {
       window.matchMedia('(prefers-color-scheme: dark)').matches)
 
   const [user, setUser] = useState<User | null>(null)
-  const [authChecking, setAuthChecking] = useState(configured)
+  const [authChecking, setAuthChecking] = useState(() => configured)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPasswordField, setShowPasswordField] = useState(false)
@@ -107,10 +169,7 @@ export function SunsetFarewellPage() {
 
   useEffect(() => {
     const supabase = getSupabaseClient()
-    if (!supabase) {
-      setAuthChecking(false)
-      return
-    }
+    if (!supabase) return
 
     let active = true
     void supabase.auth.getSession().then(({ data }) => {
@@ -147,7 +206,6 @@ export function SunsetFarewellPage() {
 
     try {
       const cloudData: Record<string, unknown[]> = {}
-      const skippedTables: string[] = []
       const supabase = getSupabaseClient()
 
       if (supabase && targetUser) {
@@ -158,15 +216,12 @@ export function SunsetFarewellPage() {
                 .from(table)
                 .select('*')
                 .eq('user_id', targetUser.id)
-              if (error) {
-                skippedTables.push(table)
-                return
-              }
+              if (error) return
               if (Array.isArray(data) && data.length > 0) {
                 cloudData[table] = data
               }
             } catch {
-              skippedTables.push(table)
+              // ignore missing/dropped tables
             }
           }),
         )
@@ -176,6 +231,7 @@ export function SunsetFarewellPage() {
 
       const payload: Record<string, unknown> = {
         app: 'Wisdom',
+        version: APP_VERSION,
         exportedAt: new Date().toISOString(),
         email: targetUser?.email ?? (requestedEmail.trim() || 'local-user'),
         source: targetUser ? 'cloud_and_local' : 'local_only',
@@ -230,7 +286,6 @@ export function SunsetFarewellPage() {
       return
     }
 
-    // If user is already signed in with this exact email, export immediately
     if (user && user.email?.toLowerCase() === trimmedEmail) {
       await runExport(user, trimmedEmail)
       return
@@ -238,7 +293,6 @@ export function SunsetFarewellPage() {
 
     const supabase = getSupabaseClient()
     if (!supabase) {
-      // Offline / non-Supabase fallback: export local IndexedDB data
       await runExport(null, trimmedEmail)
       return
     }
@@ -261,7 +315,6 @@ export function SunsetFarewellPage() {
         return
       }
 
-      // Send Magic Link so we securely verify ownership before exporting cloud data
       const { error } = await supabase.auth.signInWithOtp({
         email: trimmedEmail,
         options: {
@@ -298,84 +351,145 @@ export function SunsetFarewellPage() {
 
   return (
     <div className="min-h-screen bg-[#FAFAFF] text-[#1C1C1C] flex flex-col">
-      {/* Minimal Top Bar */}
-      <header className="w-full max-w-2xl mx-auto px-5 pt-6 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-[#1C1C1C]" />
-          <span className="text-sm font-semibold tracking-[-0.02em]">
-            Wisdom
-          </span>
-          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full border border-[#B45309]/25 bg-[#B45309]/10 text-[#B45309]">
-            Sunsetting
-          </span>
-        </div>
+      {/* Minimal Header */}
+      <header className="sticky top-0 z-20 backdrop-blur-md bg-[#FAFAFF]/85 border-b border-[#DADDD8]/70">
+        <div className="w-full max-w-3xl mx-auto px-5 h-14 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <m.span
+              className="h-2.5 w-2.5 rounded-full bg-[#B45309]"
+              animate={{ scale: [1, 1.25, 1], opacity: [0.7, 1, 0.7] }}
+              transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
+            />
+            <span className="text-sm font-semibold tracking-[-0.02em]">
+              Wisdom
+            </span>
+            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full border border-[#B45309]/30 bg-[#B45309]/10 text-[#B45309] tracking-wide">
+              {APP_VERSION}
+            </span>
+          </div>
 
-        <button
-          type="button"
-          onClick={() => setTheme(isDark ? 'light' : 'dark')}
-          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-          className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] border border-[#DADDD8] bg-[#EEF0F2] text-[#575754] hover:text-[#1C1C1C] hover:bg-[#ECEBE4] transition-colors cursor-pointer"
-        >
-          {isDark ? <SunIcon size={14} /> : <MoonIcon size={14} />}
-        </button>
+          <button
+            type="button"
+            onClick={() => setTheme(isDark ? 'light' : 'dark')}
+            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="h-8 w-8 inline-flex items-center justify-center rounded-[6px] border border-[#DADDD8] bg-[#EEF0F2] text-[#575754] hover:text-[#1C1C1C] hover:bg-[#ECEBE4] transition-colors cursor-pointer"
+          >
+            {isDark ? <SunIcon size={14} /> : <MoonIcon size={14} />}
+          </button>
+        </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 w-full max-w-2xl mx-auto px-5 py-10 sm:py-14 space-y-8">
-        {/* Emotional Farewell Note */}
-        <section className="space-y-5">
-          <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#B45309]">
-              A Final Note
-            </p>
-            <h1 className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em] leading-tight text-[#1C1C1C]">
-              Thank you, Wisdom ke saath is safar ke liye.
+      {/* Main Storytelling Flow */}
+      <main className="flex-1 w-full max-w-3xl mx-auto px-5 py-10 sm:py-14 space-y-14">
+        {/* Hero */}
+        <section className="space-y-6">
+          <m.div
+            variants={fadeUp}
+            initial="hidden"
+            animate="visible"
+            custom={0}
+            className="space-y-3"
+          >
+            <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#B45309]">
+              <span>Final Chapter</span>
+              <span className="h-1 w-1 rounded-full bg-[#B45309]" />
+              <span>{APP_VERSION}</span>
+            </div>
+            <h1 className="text-3xl sm:text-5xl font-semibold tracking-[-0.035em] leading-[1.1] text-[#1C1C1C]">
+              Har suraj dhalta hai,
+              <br />
+              <span className="text-[#575754]">
+                taaki koi naya subah laa sake.
+              </span>
             </h1>
+            <p className="text-sm sm:text-base text-[#575754] max-w-xl leading-relaxed">
+              Wisdom ko pyaar se alvida kehne ka waqt aa gaya hai. Aapka data
+              abhi delete nahi hua hai — neeche se apni copy save kar lijiye.
+            </p>
+          </m.div>
+
+          <m.div
+            variants={fadeUp}
+            initial="hidden"
+            animate="visible"
+            custom={0.12}
+          >
+            <SunsetHeroIllustration />
+          </m.div>
+        </section>
+
+        {/* Story Timeline */}
+        <section className="space-y-6">
+          <div className="text-xs font-semibold uppercase tracking-[0.12em] text-[#575754]">
+            Hamari Kahani
           </div>
 
-          <div className="surface-specular rounded-2xl border border-[#DADDD8] bg-[#ECEBE4] p-6 sm:p-8 space-y-4 text-[15px] leading-relaxed text-[#1C1C1C]">
-            <p>
-              Dil se shukriya ki aapne <strong>Wisdom</strong> ko apni daily
-              life, planning, bhakti, aur choti-choti aadat ka hissa banaya. Jab
-              humne ye app start kiya tha, tab sirf ek hi intention tha — ek
-              shaant, simple aur clean jagah banana jo bina shor-sharabe ke
-              aapke kaam aaye.
-            </p>
-            <p>
-              Ab samay aa gaya hai is chapter ko pyaar se close karne ka. Agle
-              kuch time me <strong>Wisdom</strong> completely band (sunset) ho
-              jayega. Ye decision easy nahi tha, par har journey ka apna ek
-              waqt hota hai.
-            </p>
-            <p>
-              <strong className="text-[#1C1C1C]">
-                Aapka data abhi delete nahi hua hai.
-              </strong>{' '}
-              Agar aapne yahan kuch bhi save kiya tha — Watch Later links,
-              notes, ya kuch aur — toh neeche apna email daal ke ek baar apna
-              backup zaroor download kar lijiye.
-            </p>
-            <p className="pt-2 text-sm text-[#575754]">
-              Phir milenge kisi naye idea ke saath. Tab tak apna khayal rakhiye,
-              aur muskurate rahiye.
-              <br />
-              <span className="font-semibold text-[#1C1C1C]">
-                — Team Wisdom
-              </span>
-            </p>
+          <div className="relative pl-6 sm:pl-8 space-y-8 border-l border-[#DADDD8]">
+            {STORY_CHAPTERS.map((chapter, idx) => (
+              <m.article
+                key={chapter.number}
+                variants={fadeUp}
+                initial="hidden"
+                whileInView="visible"
+                viewport={{ once: true, amount: 0.25 }}
+                custom={idx * 0.08}
+                className="relative"
+              >
+                <span className="absolute -left-[31px] sm:-left-[39px] top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full border border-[#B45309] bg-[#FAFAFF]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#B45309]" />
+                </span>
+
+                <div className="surface-specular rounded-2xl border border-[#DADDD8] bg-[#ECEBE4]/75 p-5 sm:p-6 space-y-2.5">
+                  <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#B45309]">
+                    <span>{chapter.number}</span>
+                    <span>·</span>
+                    <span>{chapter.label}</span>
+                  </div>
+                  <h2 className="text-lg sm:text-xl font-semibold tracking-[-0.02em] text-[#1C1C1C]">
+                    {chapter.title}
+                  </h2>
+                  <p className="text-sm sm:text-[15px] leading-relaxed text-[#1C1C1C]/90">
+                    {chapter.body}
+                  </p>
+                </div>
+              </m.article>
+            ))}
           </div>
+
+          <m.p
+            variants={fadeUp}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true }}
+            className="text-sm text-[#575754] pl-1"
+          >
+            Dil se shukriya —{' '}
+            <span className="font-semibold text-[#1C1C1C]">
+              Rahul &amp; Team Wisdom
+            </span>
+          </m.p>
         </section>
 
         {/* Data Export Section */}
-        <section className="surface-specular rounded-2xl border border-[#DADDD8] bg-[#FAFAFF] p-6 sm:p-7 space-y-5 shadow-[0_6px_24px_rgba(28,28,28,0.04)]">
+        <m.section
+          id="export"
+          variants={fadeUp}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.2 }}
+          className="surface-specular rounded-2xl border border-[#DADDD8] bg-[#FAFAFF] p-6 sm:p-8 space-y-5 shadow-[0_8px_28px_rgba(28,28,28,0.05)]"
+        >
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#1C1C1C]">
+            <div className="space-y-1">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#15803D]">
+                Data Abhi Delete Nahi Hua Hai
+              </div>
+              <h2 className="text-xl font-semibold tracking-[-0.02em] text-[#1C1C1C]">
                 Apna Data Download Karo
               </h2>
-              <p className="mt-1 text-xs leading-relaxed text-[#575754]">
+              <p className="text-xs leading-relaxed text-[#575754] max-w-md">
                 Privacy ke liye cloud data sirf verified account owner hi
-                download kar sakta hai. Apna email address daaliye.
+                download kar sakta hai. Apna email address enter kijiye.
               </p>
             </div>
             {user && (
@@ -493,7 +607,6 @@ export function SunsetFarewellPage() {
             </div>
           </form>
 
-          {/* Local device data fallback */}
           <div className="pt-4 border-t border-[#DADDD8] flex flex-wrap items-center justify-between gap-2 text-xs text-[#575754]">
             <span>Sirf is browser ka saved data chahiye?</span>
             <button
@@ -505,11 +618,67 @@ export function SunsetFarewellPage() {
               Download Local Browser Data →
             </button>
           </div>
+        </m.section>
+
+        {/* Other Apps Section */}
+        <section className="space-y-5">
+          <div className="space-y-1">
+            <div className="text-xs font-semibold uppercase tracking-[0.12em] text-[#575754]">
+              Aage Ka Safar
+            </div>
+            <h2 className="text-2xl font-semibold tracking-[-0.025em] text-[#1C1C1C]">
+              Aap hamare doosre apps use kar sakte ho
+            </h2>
+            <p className="text-xs sm:text-sm text-[#575754]">
+              Wisdom band ho raha hai, par hamara building ka junoon nahi. Ye
+              projects abhi active hain aur grow kar rahe hain:
+            </p>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            {OTHER_APPS.map((app, idx) => {
+              const Icon = app.Icon
+              return (
+                <m.div
+                  key={app.name}
+                  variants={fadeUp}
+                  initial="hidden"
+                  whileInView="visible"
+                  viewport={{ once: true, amount: 0.2 }}
+                  custom={idx * 0.08}
+                  whileHover={{ y: -3 }}
+                  transition={{ duration: 0.2 }}
+                  className="surface-specular flex flex-col justify-between rounded-2xl border border-[#DADDD8] bg-[#EEF0F2] p-5 space-y-4"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#DADDD8] bg-[#FAFAFF] text-[#1C1C1C]">
+                        <Icon />
+                      </span>
+                      <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#FAFAFF] border border-[#DADDD8] text-[#575754]">
+                        {app.tag}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <h3 className="text-base font-semibold tracking-[-0.015em] text-[#1C1C1C]">
+                        {app.name}
+                      </h3>
+                      <p className="text-xs leading-relaxed text-[#575754]">
+                        {app.description}
+                      </p>
+                    </div>
+                  </div>
+                </m.div>
+              )
+            })}
+          </div>
         </section>
       </main>
 
-      <footer className="w-full max-w-2xl mx-auto px-5 pb-8 text-center text-[11px] text-[#575754]">
-        Wisdom · Made with care · Sunset Edition
+      <footer className="w-full max-w-3xl mx-auto px-5 py-8 border-t border-[#DADDD8]/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#575754]">
+        <span>Wisdom · {APP_VERSION} · Sunset Edition</span>
+        <span>Thank you for being part of the journey ✦</span>
       </footer>
     </div>
   )
